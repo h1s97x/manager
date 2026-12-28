@@ -133,9 +133,11 @@ fun CategoryDetailScreen(
                     val groups = StorageRules.groupByDirectory(files, result.rootPath)
                     groups.forEachIndexed { index, group ->
                         Column(modifier = Modifier.staggeredEntrance(index)) {
+                            val relativeDir = relativeDisplayPath(result.rootPath, group.directory.path)
+                            val isRootGroup = relativeDir == "/"
                             SectionHeader(
-                                title = group.directory.name,
-                                subtitle = "${relativeDisplayPath(result.rootPath, group.directory.path)} · ${group.files.size} 个",
+                                title = if (isRootGroup) "根目录" else group.directory.name,
+                                subtitle = "${if (isRootGroup) "共享存储根目录" else relativeDir} · ${group.files.size} 个",
                             )
                             ManagerCard {
                                 Column {
