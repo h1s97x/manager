@@ -58,7 +58,8 @@ fun ManagerCard(
         .background(containerColor)
         .border(1.dp, extra.cardBorder, shape)
     val interactive = if (onClick != null) base.bounceClick(onClick = onClick) else base
-    Box(modifier = interactive.padding(contentPadding)) {
+    // 用 Column 承载内容，避免调用方直接传入多个子项时在 Box 中彼此重叠。
+    Column(modifier = interactive.padding(contentPadding)) {
         content()
     }
 }
