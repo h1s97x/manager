@@ -1,0 +1,21 @@
+package com.zenkit.manager.data
+
+import android.content.Context
+import com.zenkit.manager.domain.model.ManagerSettingsStore
+
+/**
+ * 应用级依赖容器：集中创建数据层实现，界面与 ViewModel 只依赖接口。
+ */
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val settingsStore: ManagerSettingsStore =
+        PreferencesManagerSettingsStore(SharedPreferencesStore.create(appContext))
+    val storageAccess: StorageAccessController = StorageAccess(appContext)
+    val storageScanner: StorageScanner = AndroidStorageScanner(appContext)
+    val storageCleaner: StorageCleaner = AndroidStorageCleaner(appContext)
+    val appRepository: AppRepository = AndroidAppRepository(appContext) {
+        storageAccess.hasUsageAccess()
+    }
+    val deviceStatusProvider: DeviceStatusProvider = AndroidDeviceStatusProvider(appContext)
+}
