@@ -1,0 +1,221 @@
+package com.zenkit.manager.ui.screen
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.zenkit.manager.domain.StorageAccessMode
+import com.zenkit.manager.ui.ManagerUiState
+import com.zenkit.manager.ui.ManagerViewModel
+import com.zenkit.manager.ui.components.IconBadge
+import com.zenkit.manager.ui.components.InlineNotice
+import com.zenkit.manager.ui.components.ManagerCard
+import com.zenkit.manager.ui.theme.ManagerIcon
+import com.zenkit.manager.ui.components.ManagerTopBar
+import com.zenkit.manager.ui.components.PrimaryButton
+import com.zenkit.manager.ui.components.SecondaryButton
+import com.zenkit.manager.ui.theme.LocalManagerColors
+import com.zenkit.manager.ui.theme.ManagerGlyph
+import com.zenkit.manager.ui.theme.staggeredEntrance
+
+@Composable
+fun PermissionScreen(
+    state: ManagerUiState,
+    viewModel: ManagerViewModel,
+) {
+    val extra = LocalManagerColors.current
+    val needsAllFiles = state.requiredMode == StorageAccessMode.ALL_FILES
+    val legacyPermissions = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        } else {
+            arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            )
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { _ -> viewModel.onResume() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 28.dp),
+    ) {
+        ManagerTopBar(title = "存储权限", subtitle = "权限引导")
+
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .staggeredEntrance(0),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                IconBadge(
+                    glyph = ManagerGlyph.SHIELD,
+                    tint = MaterialTheme.colorScheme.primary,
+                    size = 82.dp,
+                    iconSize = 40.dp,
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "开启存储权限",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = if (needsAllFiles) {
+                        "Android 11 及以上需要「所有文件访问权限」，才能统计共享存储中的图片、视频、文档、安装包等文件，并找出大文件、缓存目录与空文件夹。"
+                    } else {
+                        "当前系统需要授予存储读写权限，才能扫描共享存储中的文件并执行清理。"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extra.secondaryText,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            ManagerCard(modifier = Modifier.staggeredEntrance(1)) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(
+                            glyph = ManagerGlyph.INFO,
+                            tint = MaterialTheme.colorScheme.primary,
+                            size = 34.dp,
+                            iconSize = 18.dp,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "权限用途",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    PermissionReason("统计图片、视频、音频、文档、安装包等分类占用与文件数量")
+                    PermissionReason("发现 50 MB 以上的大文件，删除前必须二次确认")
+                    PermissionReason("给出缓存目录与空文件夹清理建议")
+                    PermissionReason("全部在本机处理，不联网、不上传")
+                }
+            }
+
+            ManagerCard(modifier = Modifier.staggeredEntrance(2)) {
+                Column {
+                    Text(
+                        text = "授权步骤",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    if (needsAllFiles) {
+                        PermissionStep(1, "点击下方「前往授权设置」")
+                        PermissionStep(2, "在系统页面找到「手机管家」，打开「允许访问所有文件」开关")
+                        PermissionStep(3, "返回本应用，存储分析会自动开始")
+                    } else {
+                        PermissionStep(1, "点击下方「授予存储权限」")
+                        PermissionStep(2, "在系统弹窗中选择「允许」")
+                        PermissionStep(3, "返回本应用，存储分析会自动开始")
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.staggeredEntrance(3),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PrimaryButton(
+                    text = if (needsAllFiles) "前往授权设置" else "授予存储权限",
+                    onClick = {
+                        if (needsAllFiles) viewModel.openAllFilesSettings() else permissionLauncher.launch(legacyPermissions)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    glyph = ManagerGlyph.SHIELD,
+                )
+                SecondaryButton(
+                    text = "重新检查授权",
+                    onClick = viewModel::onResume,
+                    modifier = Modifier.fillMaxWidth(),
+                    glyph = ManagerGlyph.REFRESH,
+                )
+            }
+
+            InlineNotice(
+                text = "本应用完全离线运行，不申请网络权限；文件名称、大小等信息只在本机读取与展示。",
+                glyph = ManagerGlyph.LOCK,
+                tint = extra.success,
+                modifier = Modifier.staggeredEntrance(4),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionReason(text: String) {
+    val extra = LocalManagerColors.current
+    Row(
+        modifier = Modifier.padding(vertical = 5.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        ManagerIcon(
+            glyph = ManagerGlyph.CHECK,
+            size = 16.dp,
+            tint = extra.success,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PermissionStep(index: Int, text: String) {
+    Row(
+        modifier = Modifier.padding(vertical = 5.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            text = "$index",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.width(20.dp),
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
