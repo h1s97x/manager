@@ -1,0 +1,24 @@
+main:
+  push:
+    - name: manager-skeleton-check
+      docker:
+        image: ubuntu:24.04
+      stages:
+        - name: verify-scaffold
+          script: |
+            test -f settings.gradle.kts
+            test -f app/build.gradle.kts
+            test -f README.md
+            test -f CHANGELOG.md
+            test -f TODO.md
+            echo "ZenKit Manager skeleton OK. Android SDK build is available locally."
+  pull_request:
+    - name: manager-pr-skeleton-check
+      docker:
+        image: ubuntu:24.04
+      stages:
+        - name: verify-scaffold
+          script: |
+            test -f settings.gradle.kts
+            test -f app/build.gradle.kts
+            echo "ZenKit Manager PR skeleton OK."
