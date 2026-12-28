@@ -1,11 +1,11 @@
 package com.zenkit.manager.data
 
+import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Process
 import android.os.storage.StorageManager
-import android.os.storage.StorageStatsManager
 import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppLoadResult
 import com.zenkit.manager.domain.model.AppSize

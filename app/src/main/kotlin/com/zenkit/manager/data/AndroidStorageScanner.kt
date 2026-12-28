@@ -2,7 +2,7 @@ package com.zenkit.manager.data
 
 import android.content.Context
 import android.os.Environment
-import com.zenkit.manager.domain.StorageRules
+import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
