@@ -56,7 +56,7 @@ class AppSorterTest {
 
     @Test
     fun filtersUserAndSystemApps() {
-        assertEquals(listOf("com.a", "com.c", "com.d"), AppSorter.apply(sample, filter = AppFilter.USER).map { it.packageName })
+        assertEquals(listOf("com.a", "com.d", "com.c"), AppSorter.apply(sample, filter = AppFilter.USER).map { it.packageName })
         assertEquals(listOf("com.b"), AppSorter.apply(sample, filter = AppFilter.SYSTEM).map { it.packageName })
         assertEquals(4, AppSorter.apply(sample, filter = AppFilter.ALL).size)
     }

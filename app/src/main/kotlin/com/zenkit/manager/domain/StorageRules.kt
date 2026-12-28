@@ -85,6 +85,7 @@ object StorageRules {
         val root = normalizePath(rootPath)
         val normalized = normalizePath(path)
         if (root.isEmpty() || normalized.isEmpty()) return null
+        if (normalized.split('/').any { it == ".." }) return null
         if (normalized == root) return ""
         val prefix = "$root/"
         if (!normalized.startsWith(prefix)) return null
@@ -105,9 +106,9 @@ object StorageRules {
      * - 位于缓存目录名之下的内容归入缓存建议，不再重复计入普通文件。
      */
     fun scanSkipReason(rootPath: String, path: String): SkippedReason? {
+        if (normalizePath(path).split('/').any { it == ".." }) return SkippedReason.INVALID_PATH
         val segments = relativeSegments(rootPath, path) ?: return SkippedReason.OUTSIDE_ROOT
         if (segments.isEmpty()) return SkippedReason.INVALID_PATH
-        if (segments.any { it == ".." }) return SkippedReason.INVALID_PATH
         if (isProtectedTopLevel(segments.first())) return SkippedReason.PROTECTED
         if (segments.any { isCacheDirName(it) }) return SkippedReason.CACHE
         return null
