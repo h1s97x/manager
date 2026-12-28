@@ -1,0 +1,160 @@
+package com.zenkit.manager.domain.model
+
+sealed interface FileClassification {
+    data class Classified(val category: StorageCategory) : FileClassification
+    data class Skipped(val reason: SkippedReason) : FileClassification
+}
+
+enum class SkippedReason(val label: String) {
+    PROTECTED("受系统保护的目录"),
+    CACHE("缓存目录，建议整体清理"),
+    OUTSIDE_ROOT("不在扫描根目录内"),
+    INVALID_PATH("无效路径"),
+}
+
+data class CategoryGroup(
+    val directory: FileRecord,
+    val files: List<FileRecord>,
+    val totalBytes: Long,
+)
+
+/**
+ * 存储分析的纯规则集合：分类、受保护目录、大文件阈值与清理挑选逻辑。
+ * 不依赖 Android 框架，便于单测。
+ */
+object StorageRules {
+    const val LARGE_FILE_THRESHOLD_BYTES: Long = 50L * 1024 * 1024
+    const val MAX_SCANNED_FILES: Int = 80_000
+    const val MAX_LARGE_FILES: Int = 100
+    const val MAX_FILES_KEPT: Int = 20_000
+    const val MAX_CACHE_SUGGESTIONS: Int = 30
+    const val MAX_EMPTY_DIR_SUGGESTIONS: Int = 50
+    const val MAX_SCAN_DEPTH: Int = 24
+
+    private val PROTECTED_TOP_LEVEL = setOf("android", ".android_secure", "lost.dir")
+
+    private val CACHE_DIR_NAMES = setOf(
+        "cache", ".cache", "caches", ".caches",
+        "temp", ".temp", "tmp", ".tmp",
+        "thumbnails", ".thumbnails",
+        "log", ".log", "logs", ".logs",
+    )
+
+    private val IMAGE_EXTENSIONS = setOf(
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff",
+        "heic", "heif", "avif", "raw", "dng", "svg",
+    )
+    private val VIDEO_EXTENSIONS = setOf(
+        "mp4", "mkv", "avi", "mov", "wmv", "flv", "webm", "3gp",
+        "m4v", "ts", "mpg", "mpeg", "rmvb", "rm",
+    )
+    private val AUDIO_EXTENSIONS = setOf(
+        "mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "amr",
+        "ape", "opus", "mid", "midi",
+    )
+    private val DOCUMENT_EXTENSIONS = setOf(
+        "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+        "txt", "md", "rtf", "csv", "json", "xml", "html", "htm",
+        "epub", "mobi", "odt", "ods", "odp",
+    )
+    private val PACKAGE_EXTENSIONS = setOf("apk", "apks", "xapk", "aab")
+
+    fun classify(fileName: String): StorageCategory {
+        val trimmed = fileName.trim()
+        val dot = trimmed.lastIndexOf('.')
+        if (dot <= 0 || dot == trimmed.length - 1) return StorageCategory.OTHER
+        val extension = trimmed.substring(dot + 1).lowercase()
+        return when (extension) {
+            in IMAGE_EXTENSIONS -> StorageCategory.IMAGES
+            in VIDEO_EXTENSIONS -> StorageCategory.VIDEOS
+            in AUDIO_EXTENSIONS -> StorageCategory.AUDIOS
+            in DOCUMENT_EXTENSIONS -> StorageCategory.DOCUMENTS
+            in PACKAGE_EXTENSIONS -> StorageCategory.PACKAGES
+            else -> StorageCategory.OTHER
+        }
+    }
+
+    fun isProtectedTopLevel(name: String): Boolean =
+        name.lowercase() in PROTECTED_TOP_LEVEL || name.lowercase().startsWith(".android_secure")
+
+    fun isCacheDirName(name: String): Boolean = name.lowercase() in CACHE_DIR_NAMES
+
+    fun normalizePath(path: String): String = path.replace('\\', '/').trimEnd('/')
+
+    fun relativeTo(rootPath: String, path: String): String? {
+        val root = normalizePath(rootPath)
+        val normalized = normalizePath(path)
+        if (root.isEmpty() || normalized.isEmpty()) return null
+        if (normalized == root) return ""
+        val prefix = "$root/"
+        if (!normalized.startsWith(prefix)) return null
+        return normalized.removePrefix(prefix)
+    }
+
+    fun relativeSegments(rootPath: String, path: String): List<String>? {
+        val relative = relativeTo(rootPath, path) ?: return null
+        if (relative.isEmpty()) return emptyList()
+        return relative.split('/').filter { it.isNotEmpty() }
+    }
+
+    fun isInsideRoot(rootPath: String, path: String): Boolean = relativeTo(rootPath, path) != null
+
+    /**
+     * 判断扫描到的文件/目录是否需要跳过。
+     * - 根目录之外、含 `..` 的路径、根下受保护目录（如 Android/）均跳过；
+     * - 位于缓存目录名之下的内容归入缓存建议，不再重复计入普通文件。
+     */
+    fun scanSkipReason(rootPath: String, path: String): SkippedReason? {
+        val segments = relativeSegments(rootPath, path) ?: return SkippedReason.OUTSIDE_ROOT
+        if (segments.isEmpty()) return SkippedReason.INVALID_PATH
+        if (segments.any { it == ".." }) return SkippedReason.INVALID_PATH
+        if (isProtectedTopLevel(segments.first())) return SkippedReason.PROTECTED
+        if (segments.any { isCacheDirName(it) }) return SkippedReason.CACHE
+        return null
+    }
+
+    fun summarize(files: List<FileRecord>): List<CategorySummary> {
+        val totals = files.groupBy { it.category }
+        return StorageCategory.entries.map { category ->
+            val group = totals[category].orEmpty()
+            CategorySummary(
+                category = category,
+                sizeBytes = group.sumOf { it.sizeBytes },
+                fileCount = group.size,
+            )
+        }
+    }
+
+    fun largeFiles(files: List<FileRecord>, threshold: Long = LARGE_FILE_THRESHOLD_BYTES): List<FileRecord> =
+        files.asSequence()
+            .filter { it.sizeBytes >= threshold }
+            .sortedWith(compareByDescending<FileRecord> { it.sizeBytes }.thenBy { it.name.lowercase() })
+            .take(MAX_LARGE_FILES)
+            .toList()
+
+    /**
+     * 将同一目录下的同类文件归档，用于类别详情页展示。
+     */
+    fun groupByDirectory(files: List<FileRecord>, rootPath: String): List<CategoryGroup> {
+        val root = normalizePath(rootPath)
+        val mapped = files.groupBy { file ->
+            val normalized = normalizePath(file.path)
+            val parent = normalized.substringBeforeLast('/', missingDelimiterValue = root)
+            parent.ifEmpty { root }
+        }
+        return mapped.entries.map { (parent, items) ->
+            val dirName = parent.substringAfterLast('/').ifEmpty { parent }
+            CategoryGroup(
+                directory = FileRecord(
+                    path = parent,
+                    name = dirName,
+                    sizeBytes = items.sumOf { it.sizeBytes },
+                    lastModified = items.maxOfOrNull { it.lastModified } ?: 0L,
+                    category = items.first().category,
+                ),
+                files = items.sortedWith(compareByDescending<FileRecord> { it.sizeBytes }.thenBy { it.name.lowercase() }),
+                totalBytes = items.sumOf { it.sizeBytes },
+            )
+        }.sortedWith(compareByDescending<CategoryGroup> { it.totalBytes }.thenBy { it.directory.path })
+    }
+}

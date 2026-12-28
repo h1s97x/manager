@@ -1,0 +1,43 @@
+package com.zenkit.manager.domain.model
+
+data class DeviceStorageStatus(
+    val totalBytes: Long,
+    val availableBytes: Long,
+) {
+    val usedBytes: Long get() = (totalBytes - availableBytes).coerceAtLeast(0L)
+    val usedRatio: Float
+        get() = if (totalBytes <= 0L) 0f else (usedBytes.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0).toFloat()
+    val usedPercent: Int get() = (usedRatio * 100f).toInt().coerceIn(0, 100)
+}
+
+data class MemoryStatus(
+    val totalBytes: Long,
+    val availableBytes: Long,
+) {
+    val usedBytes: Long get() = (totalBytes - availableBytes).coerceAtLeast(0L)
+    val usedRatio: Float
+        get() = if (totalBytes <= 0L) 0f else (usedBytes.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0).toFloat()
+    val usedPercent: Int get() = (usedRatio * 100f).toInt().coerceIn(0, 100)
+}
+
+enum class BatteryState(val label: String) {
+    CHARGING("充电中"),
+    DISCHARGING("使用电池"),
+    FULL("已充满"),
+    NOT_CHARGING("未充电"),
+    UNKNOWN("未知"),
+}
+
+data class BatteryStatus(
+    val percent: Int,
+    val state: BatteryState,
+)
+
+data class DeviceOverview(
+    val storage: DeviceStorageStatus,
+    val memory: MemoryStatus,
+    val battery: BatteryStatus,
+    val installedAppCount: Int,
+    val userAppCount: Int,
+    val exactAppSizes: Boolean,
+)
