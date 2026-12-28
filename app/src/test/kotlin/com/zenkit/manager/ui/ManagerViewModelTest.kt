@@ -1,0 +1,464 @@
+package com.zenkit.manager.ui
+
+import com.zenkit.manager.data.AppRepository
+import com.zenkit.manager.data.DeviceStatusProvider
+import com.zenkit.manager.data.StorageAccessController
+import com.zenkit.manager.data.StorageCleaner
+import com.zenkit.manager.data.StorageScanner
+import com.zenkit.manager.domain.StorageAccessMode
+import com.zenkit.manager.domain.model.AppFilter
+import com.zenkit.manager.domain.model.AppLoadResult
+import com.zenkit.manager.domain.model.AppSize
+import com.zenkit.manager.domain.model.AppSort
+import com.zenkit.manager.domain.model.BatteryState
+import com.zenkit.manager.domain.model.BatteryStatus
+import com.zenkit.manager.domain.model.CacheSuggestion
+import com.zenkit.manager.domain.model.CategorySummary
+import com.zenkit.manager.domain.model.CleanResult
+import com.zenkit.manager.domain.model.MemoryStatus
+import com.zenkit.manager.domain.model.DeviceOverview
+import com.zenkit.manager.domain.model.DeviceStorageStatus
+import com.zenkit.manager.domain.model.EmptyDirSuggestion
+import com.zenkit.manager.domain.model.FileRecord
+import com.zenkit.manager.domain.model.InstalledAppInfo
+import com.zenkit.manager.domain.model.ManagerSettings
+import com.zenkit.manager.domain.model.ManagerSettingsStore
+import com.zenkit.manager.domain.model.StorageCategory
+import com.zenkit.manager.domain.model.StorageScanResult
+import com.zenkit.manager.domain.model.ThemeMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class ManagerViewModelTest {
+
+    private class FakeSettingsStore(var stored: ManagerSettings = ManagerSettings()) : ManagerSettingsStore {
+        var failSave = false
+        var saveCount = 0
+        override suspend fun load(): ManagerSettings = stored
+        override suspend fun save(settings: ManagerSettings) {
+            saveCount += 1
+            if (failSave) error("写入失败")
+            stored = settings
+        }
+    }
+
+    private class FakeAccess(
+        var mode: StorageAccessMode = StorageAccessMode.NONE,
+        var required: StorageAccessMode = StorageAccessMode.ALL_FILES,
+        var usage: Boolean = false,
+    ) : StorageAccessController {
+        val opened = mutableListOf<String>()
+        override fun currentMode(): StorageAccessMode = mode
+        override fun requiredMode(): StorageAccessMode = required
+        override fun usesLegacyRuntimePermission(): Boolean = required == StorageAccessMode.LEGACY
+        override fun hasUsageAccess(): Boolean = usage
+        override fun openAllFilesSettings() { opened += "all_files" }
+        override fun openUsageAccessSettings() { opened += "usage" }
+        override fun openAppDetails(packageName: String) { opened += "details:$packageName" }
+        override fun openUninstall(packageName: String) { opened += "uninstall:$packageName" }
+    }
+
+    private class FakeScanner(var result: StorageScanResult) : StorageScanner {
+        var calls = 0
+        var failure: Throwable? = null
+        override suspend fun scan(): StorageScanResult {
+            calls += 1
+            failure?.let { throw it }
+            return result
+        }
+    }
+
+    private class FakeCleaner : StorageCleaner {
+        var deleteResult = CleanResult(removedItems = 1, freedBytes = 1024L)
+        var cacheResult = CleanResult(removedItems = 2, freedBytes = 2048L)
+        var emptyResult = CleanResult(removedItems = 1, freedBytes = 0L)
+        var failure: Throwable? = null
+        val deleted = mutableListOf<String>()
+        var cacheCalls = 0
+        var emptyCalls = 0
+        override suspend fun deleteFile(rootPath: String, path: String): CleanResult {
+            failure?.let { throw it }
+            deleted += path
+            return deleteResult
+        }
+        override suspend fun cleanCache(rootPath: String, suggestions: List<CacheSuggestion>): CleanResult {
+            failure?.let { throw it }
+            cacheCalls += 1
+            return cacheResult
+        }
+        override suspend fun cleanEmptyDirs(rootPath: String, dirs: List<EmptyDirSuggestion>): CleanResult {
+            failure?.let { throw it }
+            emptyCalls += 1
+            return emptyResult
+        }
+    }
+
+    private class FakeApps(var result: AppLoadResult) : AppRepository {
+        var failure: Throwable? = null
+        override suspend fun loadApps(): AppLoadResult {
+            failure?.let { throw it }
+            return result
+        }
+    }
+
+    private class FakeDevice(var overview: DeviceOverview) : DeviceStatusProvider {
+        var failure: Throwable? = null
+        var lastInstalled = -1
+        var lastUser = -1
+        override suspend fun loadOverview(
+            installedAppCount: Int,
+            userAppCount: Int,
+            exactAppSizes: Boolean,
+        ): DeviceOverview {
+            lastInstalled = installedAppCount
+            lastUser = userAppCount
+            failure?.let { throw it }
+            return overview
+        }
+    }
+
+    private fun app(
+        pkg: String,
+        label: String,
+        size: Long,
+        system: Boolean = false,
+        installed: Long = 1000L,
+        exact: Boolean = true,
+    ): InstalledAppInfo = InstalledAppInfo(
+        packageName = pkg,
+        label = label,
+        versionName = "1.0",
+        targetSdk = 35,
+        minSdk = 26,
+        firstInstallTime = installed,
+        lastUpdateTime = installed,
+        isSystem = system,
+        size = AppSize(
+            totalBytes = size,
+            apkBytes = if (exact) size / 2 else size,
+            dataBytes = if (exact) size / 4 else 0L,
+            cacheBytes = if (exact) size / 8 else 0L,
+            exact = exact,
+        ),
+    )
+
+    private val overview = DeviceOverview(
+        storage = DeviceStorageStatus(totalBytes = 1000L, availableBytes = 400L),
+        memory = MemoryStatus(totalBytes = 500L, availableBytes = 200L),
+        battery = BatteryStatus(percent = 80, state = BatteryState.CHARGING),
+        installedAppCount = 0,
+        userAppCount = 0,
+        exactAppSizes = false,
+    )
+
+    private val sampleFile = FileRecord(
+        path = "/storage/emulated/0/Download/big.zip",
+        name = "big.zip",
+        sizeBytes = 60L * 1024 * 1024,
+        lastModified = 1_700_000_000_000L,
+        category = StorageCategory.PACKAGES,
+    )
+
+    private val sampleScan = StorageScanResult(
+        rootPath = "/storage/emulated/0",
+        totalBytes = 100L * 1024 * 1024,
+        totalFiles = 3,
+        categories = listOf(CategorySummary(StorageCategory.PACKAGES, 60L * 1024 * 1024, 1)),
+        largeFiles = listOf(sampleFile),
+        emptyDirs = listOf(EmptyDirSuggestion("/storage/emulated/0/empty", "empty")),
+        cacheDirs = listOf(CacheSuggestion("/storage/emulated/0/Download/cache", "cache", 4096L, 2)),
+        truncated = false,
+        scannedAtMillis = 1_700_000_000_000L,
+        files = listOf(sampleFile),
+    )
+
+    private class Fixture(
+        val viewModel: ManagerViewModel,
+        val settings: FakeSettingsStore,
+        val access: FakeAccess,
+        val scanner: FakeScanner,
+        val cleaner: FakeCleaner,
+        val apps: FakeApps,
+        val device: FakeDevice,
+    )
+
+    private fun fixture(
+        initialSettings: ManagerSettings = ManagerSettings(),
+        initialMode: StorageAccessMode = StorageAccessMode.ALL_FILES,
+        usage: Boolean = false,
+        appList: List<InstalledAppInfo> = listOf(
+            app("com.example.user", "用户应用", 300L),
+            app("com.android.settings", "系统设置", 500L, system = true, installed = 500L),
+        ),
+        exact: Boolean = true,
+    ): Fixture {
+        val settings = FakeSettingsStore(initialSettings)
+        val access = FakeAccess(mode = initialMode, usage = usage)
+        val scanner = FakeScanner(sampleScan)
+        val cleaner = FakeCleaner()
+        val apps = FakeApps(AppLoadResult(appList, exact))
+        val device = FakeDevice(overview)
+        val vm = ManagerViewModel(
+            settingsStore = settings,
+            storageAccess = access,
+            storageScanner = scanner,
+            storageCleaner = cleaner,
+            appRepository = apps,
+            deviceStatusProvider = device,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ownsScope = false,
+        )
+        return Fixture(vm, settings, access, scanner, cleaner, apps, device)
+    }
+
+    @Test
+    fun initLoadsSettingsOverviewAndApps() {
+        val f = fixture(initialSettings = ManagerSettings(ThemeMode.DARK), usage = true)
+        val state = f.viewModel.state.value
+        assertEquals(ThemeMode.DARK, state.settings.themeMode)
+        assertEquals(StorageAccessMode.ALL_FILES, state.accessMode)
+        assertTrue(state.hasUsageAccess)
+        assertFalse(state.overview.loading)
+        assertNotNull(state.overview.overview)
+        assertEquals(1000L, state.overview.overview!!.storage.totalBytes)
+        assertFalse(state.apps.loading)
+        assertEquals(2, state.apps.apps.size)
+        assertTrue(state.apps.exactSizes)
+        assertEquals(1, state.apps.userCount)
+        assertEquals(1, state.apps.systemCount)
+        assertEquals(800L, state.apps.totalBytes)
+        // 概览中的应用数量应随应用列表同步
+        assertEquals(2, state.overview.overview!!.installedAppCount)
+        assertEquals(1, state.overview.overview!!.userAppCount)
+    }
+
+    @Test
+    fun storageTabWithoutPermissionDoesNotScanAndShowsPermissionMode() {
+        val f = fixture(initialMode = StorageAccessMode.NONE)
+        f.viewModel.selectTab(ManagerTab.STORAGE)
+        val state = f.viewModel.state.value
+        assertEquals(ManagerTab.STORAGE, state.tab)
+        assertEquals(StorageAccessMode.NONE, state.accessMode)
+        assertEquals(0, f.scanner.calls)
+        assertNull(state.scan.result)
+        assertFalse(state.scan.scanning)
+    }
+
+    @Test
+    fun grantingPermissionOnStorageTabAutoStartsScan() {
+        val f = fixture(initialMode = StorageAccessMode.NONE)
+        f.viewModel.selectTab(ManagerTab.STORAGE)
+        assertEquals(0, f.scanner.calls)
+        f.access.mode = StorageAccessMode.ALL_FILES
+        f.viewModel.onResume()
+        val state = f.viewModel.state.value
+        assertEquals(StorageAccessMode.ALL_FILES, state.accessMode)
+        assertEquals(1, f.scanner.calls)
+        assertNotNull(state.scan.result)
+        assertTrue(state.scan.hasScanned)
+        assertFalse(state.scan.scanning)
+        assertNull(state.scan.error)
+    }
+
+    @Test
+    fun selectStorageTabWithPermissionScansImmediately() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.openRoute(ManagerRoute.CategoryDetail(StorageCategory.PACKAGES))
+        f.viewModel.selectTab(ManagerTab.STORAGE)
+        val state = f.viewModel.state.value
+        assertEquals(ManagerTab.STORAGE, state.tab)
+        assertNull(state.route)
+        assertEquals(1, f.scanner.calls)
+        assertNotNull(state.scan.result)
+    }
+
+    @Test
+    fun scanFailureKeepsErrorAndMarksScanned() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.failure = IllegalStateException("目录无法读取")
+        f.viewModel.startScan()
+        val state = f.viewModel.state.value
+        assertEquals(1, f.scanner.calls)
+        assertFalse(state.scan.scanning)
+        assertEquals("目录无法读取", state.scan.error)
+        assertTrue(state.scan.hasScanned)
+        assertNull(state.scan.result)
+    }
+
+    @Test
+    fun deleteFileSuccessClosesDetailRescansAndReportsMessage() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.openRoute(ManagerRoute.FileDetail(sampleFile))
+        val before = f.scanner.calls
+        f.viewModel.deleteFile(sampleFile)
+        val state = f.viewModel.state.value
+        assertEquals(listOf(sampleFile.path), f.cleaner.deleted)
+        assertNull(state.route)
+        assertFalse(state.cleaning)
+        assertNotNull(state.message)
+        assertTrue(state.message!!.text.startsWith("已删除 big.zip"))
+        assertFalse(state.message!!.isError)
+        assertEquals(before + 1, f.scanner.calls)
+    }
+
+    @Test
+    fun deleteFileFailureKeepsRouteAndShowsError() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.openRoute(ManagerRoute.FileDetail(sampleFile))
+        f.cleaner.deleteResult = CleanResult(0, 0L, listOf("没有写入权限"))
+        val before = f.scanner.calls
+        f.viewModel.deleteFile(sampleFile)
+        val state = f.viewModel.state.value
+        assertEquals(ManagerRoute.FileDetail(sampleFile), state.route)
+        assertEquals("删除失败：没有写入权限", state.message?.text)
+        assertTrue(state.message!!.isError)
+        assertEquals(before, f.scanner.calls)
+    }
+
+    @Test
+    fun deleteFileDoesNothingWithoutScanResult() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.deleteFile(sampleFile)
+        assertTrue(f.cleaner.deleted.isEmpty())
+        assertNull(f.viewModel.state.value.message)
+    }
+
+    @Test
+    fun cleanCacheSuccessRescansAndReportsFreedBytes() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        val before = f.scanner.calls
+        f.viewModel.cleanCache()
+        val state = f.viewModel.state.value
+        assertEquals(1, f.cleaner.cacheCalls)
+        assertFalse(state.cleaning)
+        assertNotNull(state.message)
+        assertTrue(state.message!!.text.startsWith("已清理 2 项缓存"))
+        assertFalse(state.message!!.isError)
+        assertEquals(before + 1, f.scanner.calls)
+    }
+
+    @Test
+    fun cleanCacheOnlyFailuresShowsErrorAndDoesNotRescan() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.cleaner.cacheResult = CleanResult(0, 0L, listOf("缓存目录不可写"))
+        val before = f.scanner.calls
+        f.viewModel.cleanCache()
+        val state = f.viewModel.state.value
+        assertEquals("清理失败：缓存目录不可写", state.message?.text)
+        assertTrue(state.message!!.isError)
+        assertEquals(before, f.scanner.calls)
+    }
+
+    @Test
+    fun cleanEmptyDirsSuccessRescans() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        val before = f.scanner.calls
+        f.viewModel.cleanEmptyDirs()
+        val state = f.viewModel.state.value
+        assertEquals(1, f.cleaner.emptyCalls)
+        assertEquals("已移除 1 个空文件夹", state.message?.text)
+        assertEquals(before + 1, f.scanner.calls)
+    }
+
+    @Test
+    fun appSortAndFilterUpdateVisibleList() {
+        val f = fixture()
+        assertEquals(listOf("系统设置", "用户应用"), f.viewModel.state.value.apps.visibleApps.map { it.label })
+        f.viewModel.changeAppSort(AppSort.NAME)
+        // "用户应用" 与 "系统设置" 按小写名称排序
+        assertEquals(AppSort.NAME, f.viewModel.state.value.apps.sort)
+        f.viewModel.changeAppFilter(AppFilter.USER)
+        val visible = f.viewModel.state.value.apps.visibleApps
+        assertEquals(listOf("用户应用"), visible.map { it.label })
+        f.viewModel.changeAppFilter(AppFilter.SYSTEM)
+        assertEquals(listOf("系统设置"), f.viewModel.state.value.apps.visibleApps.map { it.label })
+    }
+
+    @Test
+    fun setThemeModePersistsAndFailureShowsError() {
+        val f = fixture()
+        f.viewModel.setThemeMode(ThemeMode.DARK)
+        assertEquals(ThemeMode.DARK, f.viewModel.state.value.settings.themeMode)
+        assertEquals(ThemeMode.DARK, f.settings.stored.themeMode)
+        assertEquals(1, f.settings.saveCount)
+        // 相同主题不重复写入
+        f.viewModel.setThemeMode(ThemeMode.DARK)
+        assertEquals(1, f.settings.saveCount)
+
+        f.settings.failSave = true
+        f.viewModel.setThemeMode(ThemeMode.LIGHT)
+        val state = f.viewModel.state.value
+        assertEquals(ThemeMode.LIGHT, state.settings.themeMode)
+        assertNotNull(state.message)
+        assertTrue(state.message!!.isError)
+        assertTrue(state.message!!.text.startsWith("设置保存失败"))
+    }
+
+    @Test
+    fun dismissMessageOnlyClearsMatchingId() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.cleaner.cacheResult = CleanResult(0, 0L, listOf("失败"))
+        f.viewModel.cleanCache()
+        val message = f.viewModel.state.value.message
+        assertNotNull(message)
+        f.viewModel.dismissMessage(message.id + 99)
+        assertNotNull(f.viewModel.state.value.message)
+        f.viewModel.dismissMessage(message.id)
+        assertNull(f.viewModel.state.value.message)
+    }
+
+    @Test
+    fun refreshAppsFailureShowsErrorAndKeepsPreviousListState() {
+        val f = fixture()
+        f.apps.failure = IllegalStateException("读取失败")
+        f.viewModel.refreshApps()
+        val state = f.viewModel.state.value
+        assertFalse(state.apps.loading)
+        assertEquals("读取失败", state.apps.error)
+        assertNotNull(state.apps.apps)
+    }
+
+    @Test
+    fun refreshOverviewFailureKeepsErrorWithoutCrashing() {
+        val f = fixture()
+        f.device.failure = IllegalStateException("电量读取失败")
+        f.viewModel.refreshOverview()
+        val state = f.viewModel.state.value
+        assertFalse(state.overview.loading)
+        assertEquals("电量读取失败", state.overview.error)
+    }
+
+    @Test
+    fun accessActionsDelegateToSystemController() {
+        val f = fixture()
+        f.viewModel.openAllFilesSettings()
+        f.viewModel.openUsageAccessSettings()
+        f.viewModel.openAppDetails("com.example.user")
+        f.viewModel.uninstallApp("com.example.user")
+        assertEquals(
+            listOf("all_files", "usage", "details:com.example.user", "uninstall:com.example.user"),
+            f.access.opened,
+        )
+    }
+
+    @Test
+    fun routeOpenAndClose() {
+        val f = fixture()
+        f.viewModel.openRoute(ManagerRoute.AppDetail("com.example.user"))
+        assertEquals(ManagerRoute.AppDetail("com.example.user"), f.viewModel.state.value.route)
+        f.viewModel.closeRoute()
+        assertNull(f.viewModel.state.value.route)
+    }
+}

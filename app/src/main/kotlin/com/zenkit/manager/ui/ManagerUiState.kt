@@ -1,0 +1,73 @@
+package com.zenkit.manager.ui
+
+import com.zenkit.manager.domain.StorageAccessMode
+import com.zenkit.manager.domain.model.AppFilter
+import com.zenkit.manager.domain.model.AppSort
+import com.zenkit.manager.domain.model.AppSorter
+import com.zenkit.manager.domain.model.DeviceOverview
+import com.zenkit.manager.domain.model.FileRecord
+import com.zenkit.manager.domain.model.InstalledAppInfo
+import com.zenkit.manager.domain.model.ManagerSettings
+import com.zenkit.manager.domain.model.StorageCategory
+import com.zenkit.manager.domain.model.StorageScanResult
+import com.zenkit.manager.ui.theme.ManagerGlyph
+
+enum class ManagerTab(val label: String, val glyph: ManagerGlyph) {
+    HOME("首页", ManagerGlyph.HOME),
+    STORAGE("存储", ManagerGlyph.STORAGE),
+    APPS("应用", ManagerGlyph.APPS),
+    SETTINGS("设置", ManagerGlyph.SETTINGS),
+}
+
+sealed interface ManagerRoute {
+    data class CategoryDetail(val category: StorageCategory) : ManagerRoute
+    data class FileDetail(val record: FileRecord) : ManagerRoute
+    data class AppDetail(val packageName: String) : ManagerRoute
+}
+
+data class OverviewState(
+    val loading: Boolean = true,
+    val overview: DeviceOverview? = null,
+    val error: String? = null,
+)
+
+data class ScanState(
+    val scanning: Boolean = false,
+    val result: StorageScanResult? = null,
+    val error: String? = null,
+    val hasScanned: Boolean = false,
+)
+
+data class AppsState(
+    val loading: Boolean = true,
+    val apps: List<InstalledAppInfo> = emptyList(),
+    val exactSizes: Boolean = true,
+    val sort: AppSort = AppSort.SIZE_DESC,
+    val filter: AppFilter = AppFilter.ALL,
+    val error: String? = null,
+) {
+    val visibleApps: List<InstalledAppInfo> get() = AppSorter.apply(apps, sort, filter)
+    val totalBytes: Long get() = apps.sumOf { it.size.totalBytes }
+    val userCount: Int get() = apps.count { !it.isSystem }
+    val systemCount: Int get() = apps.count { it.isSystem }
+}
+
+data class UiMessage(
+    val id: Long,
+    val text: String,
+    val isError: Boolean = false,
+)
+
+data class ManagerUiState(
+    val tab: ManagerTab = ManagerTab.HOME,
+    val route: ManagerRoute? = null,
+    val settings: ManagerSettings = ManagerSettings(),
+    val accessMode: StorageAccessMode = StorageAccessMode.NONE,
+    val requiredMode: StorageAccessMode = StorageAccessMode.ALL_FILES,
+    val hasUsageAccess: Boolean = false,
+    val overview: OverviewState = OverviewState(),
+    val scan: ScanState = ScanState(),
+    val apps: AppsState = AppsState(),
+    val cleaning: Boolean = false,
+    val message: UiMessage? = null,
+)

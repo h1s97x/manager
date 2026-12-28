@@ -1,0 +1,352 @@
+package com.zenkit.manager.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.zenkit.manager.data.AppContainer
+import com.zenkit.manager.data.AppRepository
+import com.zenkit.manager.data.DeviceStatusProvider
+import com.zenkit.manager.data.StorageAccessController
+import com.zenkit.manager.data.StorageCleaner
+import com.zenkit.manager.data.StorageScanner
+import com.zenkit.manager.domain.Formatters
+import com.zenkit.manager.domain.StorageAccessMode
+import com.zenkit.manager.domain.model.AppFilter
+import com.zenkit.manager.domain.model.AppSort
+import com.zenkit.manager.domain.model.CacheSuggestion
+import com.zenkit.manager.domain.model.EmptyDirSuggestion
+import com.zenkit.manager.domain.model.FileRecord
+import com.zenkit.manager.domain.model.ManagerSettings
+import com.zenkit.manager.domain.model.ManagerSettingsStore
+import com.zenkit.manager.domain.model.ThemeMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+class ManagerViewModel(
+    private val settingsStore: ManagerSettingsStore,
+    private val storageAccess: StorageAccessController,
+    private val storageScanner: StorageScanner,
+    private val storageCleaner: StorageCleaner,
+    private val appRepository: AppRepository,
+    private val deviceStatusProvider: DeviceStatusProvider,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val ownsScope: Boolean = true,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(
+        ManagerUiState(
+            accessMode = runCatching { storageAccess.currentMode() }.getOrDefault(StorageAccessMode.NONE),
+            requiredMode = runCatching { storageAccess.requiredMode() }.getOrDefault(StorageAccessMode.ALL_FILES),
+            hasUsageAccess = runCatching { storageAccess.hasUsageAccess() }.getOrDefault(false),
+        ),
+    )
+    val state: StateFlow<ManagerUiState> = _state.asStateFlow()
+
+    private var messageSeq = 0L
+
+    init {
+        loadSettings()
+        refreshOverview()
+        refreshApps()
+    }
+
+    override fun onCleared() {
+        if (ownsScope) scope.cancel()
+        super.onCleared()
+    }
+
+    private fun loadSettings() {
+        scope.launch {
+            val loaded = runCatching { settingsStore.load() }.getOrDefault(ManagerSettings())
+            _state.update { it.copy(settings = loaded) }
+        }
+    }
+
+    /** 从系统设置页返回时刷新权限、设备状态与应用列表；必要时自动开始存储分析。 */
+    fun onResume() {
+        val previousMode = _state.value.accessMode
+        val mode = runCatching { storageAccess.currentMode() }.getOrDefault(StorageAccessMode.NONE)
+        val required = runCatching { storageAccess.requiredMode() }.getOrDefault(StorageAccessMode.ALL_FILES)
+        val usage = runCatching { storageAccess.hasUsageAccess() }.getOrDefault(false)
+        _state.update {
+            it.copy(accessMode = mode, requiredMode = required, hasUsageAccess = usage)
+        }
+        refreshOverview()
+        refreshApps()
+        val current = _state.value
+        if (current.tab == ManagerTab.STORAGE && mode != StorageAccessMode.NONE &&
+            (previousMode == StorageAccessMode.NONE || current.scan.result == null) && !current.scan.scanning
+        ) {
+            startScan()
+        }
+    }
+
+    fun selectTab(tab: ManagerTab) {
+        _state.update { it.copy(tab = tab, route = null) }
+        when (tab) {
+            ManagerTab.STORAGE -> {
+                refreshAccessState()
+                val current = _state.value
+                if (current.accessMode != StorageAccessMode.NONE &&
+                    current.scan.result == null && !current.scan.scanning
+                ) {
+                    startScan()
+                }
+            }
+            ManagerTab.APPS -> {
+                val current = _state.value
+                if (current.apps.apps.isEmpty() && !current.apps.loading) refreshApps()
+            }
+            else -> Unit
+        }
+    }
+
+    fun refreshAccessState() {
+        val mode = runCatching { storageAccess.currentMode() }.getOrDefault(StorageAccessMode.NONE)
+        val required = runCatching { storageAccess.requiredMode() }.getOrDefault(StorageAccessMode.ALL_FILES)
+        val usage = runCatching { storageAccess.hasUsageAccess() }.getOrDefault(false)
+        _state.update { it.copy(accessMode = mode, requiredMode = required, hasUsageAccess = usage) }
+    }
+
+    fun openRoute(route: ManagerRoute) {
+        _state.update { it.copy(route = route) }
+    }
+
+    fun closeRoute() {
+        _state.update { it.copy(route = null) }
+    }
+
+    fun openAllFilesSettings() {
+        runCatching { storageAccess.openAllFilesSettings() }
+    }
+
+    fun openUsageAccessSettings() {
+        runCatching { storageAccess.openUsageAccessSettings() }
+    }
+
+    fun openAppDetails(packageName: String) {
+        runCatching { storageAccess.openAppDetails(packageName) }
+    }
+
+    fun uninstallApp(packageName: String) {
+        runCatching { storageAccess.openUninstall(packageName) }
+    }
+
+    fun refreshOverview() {
+        _state.update { it.copy(overview = it.overview.copy(loading = true, error = null)) }
+        scope.launch {
+            val apps = _state.value.apps
+            val result = runCatching {
+                deviceStatusProvider.loadOverview(
+                    installedAppCount = apps.apps.size,
+                    userAppCount = apps.userCount,
+                    exactAppSizes = apps.exactSizes,
+                )
+            }
+            result.onSuccess { overview ->
+                _state.update { it.copy(overview = OverviewState(loading = false, overview = overview, error = null)) }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(overview = it.overview.copy(loading = false, error = error.message ?: "设备状态读取失败"))
+                }
+            }
+        }
+    }
+
+    fun refreshApps() {
+        _state.update { it.copy(apps = it.apps.copy(loading = true, error = null)) }
+        scope.launch {
+            val result = runCatching { appRepository.loadApps() }
+            result.onSuccess { loaded ->
+                _state.update { current ->
+                    val overview = current.overview.overview?.copy(
+                        installedAppCount = loaded.apps.size,
+                        userAppCount = loaded.apps.count { !it.isSystem },
+                        exactAppSizes = loaded.exactSizes,
+                    )
+                    current.copy(
+                        apps = current.apps.copy(
+                            loading = false,
+                            apps = loaded.apps,
+                            exactSizes = loaded.exactSizes,
+                            error = null,
+                        ),
+                        overview = if (overview != null) current.overview.copy(overview = overview) else current.overview,
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(apps = it.apps.copy(loading = false, error = error.message ?: "应用列表读取失败"))
+                }
+            }
+        }
+    }
+
+    fun startScan() {
+        if (_state.value.scan.scanning) return
+        val mode = runCatching { storageAccess.currentMode() }.getOrDefault(StorageAccessMode.NONE)
+        if (mode == StorageAccessMode.NONE) {
+            _state.update {
+                it.copy(accessMode = StorageAccessMode.NONE, scan = it.scan.copy(scanning = false, error = null))
+            }
+            return
+        }
+        _state.update {
+            it.copy(
+                accessMode = mode,
+                scan = it.scan.copy(scanning = true, error = null),
+            )
+        }
+        scope.launch {
+            val result = runCatching { storageScanner.scan() }
+            result.onSuccess { scanResult ->
+                _state.update {
+                    it.copy(
+                        scan = ScanState(
+                            scanning = false,
+                            result = scanResult,
+                            error = null,
+                            hasScanned = true,
+                        ),
+                    )
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        scan = it.scan.copy(
+                            scanning = false,
+                            error = error.message ?: "扫描失败，请稍后重试",
+                            hasScanned = true,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteFile(record: FileRecord) {
+        if (_state.value.cleaning) return
+        val scanResult = _state.value.scan.result ?: return
+        _state.update { it.copy(cleaning = true) }
+        scope.launch {
+            val result = runCatching { storageCleaner.deleteFile(scanResult.rootPath, record.path) }
+            _state.update { it.copy(cleaning = false) }
+            result.onSuccess { outcome ->
+                if (outcome.removedItems > 0) {
+                    val route = _state.value.route
+                    if (route is ManagerRoute.FileDetail && route.record.path == record.path) {
+                        _state.update { it.copy(route = null) }
+                    }
+                    showMessage("已删除 ${record.name}，释放 ${Formatters.formatBytes(outcome.freedBytes)}")
+                    startScan()
+                } else {
+                    showMessage("删除失败：${outcome.failures.firstOrNull() ?: "可能没有写入权限"}", isError = true)
+                }
+            }.onFailure { error ->
+                showMessage("删除失败：${error.message ?: "未知错误"}", isError = true)
+            }
+        }
+    }
+
+    fun cleanCache(suggestions: List<CacheSuggestion>? = null) {
+        val current = _state.value
+        if (current.cleaning) return
+        val result = current.scan.result ?: return
+        val targets = suggestions ?: result.cacheDirs
+        if (targets.isEmpty()) return
+        _state.update { it.copy(cleaning = true) }
+        scope.launch {
+            val outcome = runCatching { storageCleaner.cleanCache(result.rootPath, targets) }
+            _state.update { it.copy(cleaning = false) }
+            outcome.onSuccess { cleaned ->
+                if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
+                    showMessage("清理失败：${cleaned.failures.first()}", isError = true)
+                } else {
+                    val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
+                    showMessage("已清理 ${cleaned.removedItems} 项缓存，释放 ${Formatters.formatBytes(cleaned.freedBytes)}$suffix")
+                    if (cleaned.removedItems > 0 || cleaned.freedBytes > 0L) startScan()
+                }
+            }.onFailure { error ->
+                showMessage("清理失败：${error.message ?: "未知错误"}", isError = true)
+            }
+        }
+    }
+
+    fun cleanEmptyDirs(dirs: List<EmptyDirSuggestion>? = null) {
+        val current = _state.value
+        if (current.cleaning) return
+        val result = current.scan.result ?: return
+        val targets = dirs ?: result.emptyDirs
+        if (targets.isEmpty()) return
+        _state.update { it.copy(cleaning = true) }
+        scope.launch {
+            val outcome = runCatching { storageCleaner.cleanEmptyDirs(result.rootPath, targets) }
+            _state.update { it.copy(cleaning = false) }
+            outcome.onSuccess { cleaned ->
+                if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
+                    showMessage("清理失败：${cleaned.failures.first()}", isError = true)
+                } else {
+                    val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
+                    showMessage("已移除 ${cleaned.removedItems} 个空文件夹$suffix")
+                    if (cleaned.removedItems > 0) startScan()
+                }
+            }.onFailure { error ->
+                showMessage("清理失败：${error.message ?: "未知错误"}", isError = true)
+            }
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        val current = _state.value.settings
+        if (current.themeMode == mode) return
+        val updated = current.copy(themeMode = mode)
+        _state.update { it.copy(settings = updated) }
+        scope.launch {
+            runCatching { settingsStore.save(updated) }.onFailure { error ->
+                showMessage("设置保存失败：${error.message ?: "未知错误"}", isError = true)
+            }
+        }
+    }
+
+    fun changeAppSort(sort: AppSort) {
+        _state.update { it.copy(apps = it.apps.copy(sort = sort)) }
+    }
+
+    fun changeAppFilter(filter: AppFilter) {
+        _state.update { it.copy(apps = it.apps.copy(filter = filter)) }
+    }
+
+    fun dismissMessage(id: Long) {
+        _state.update { current ->
+            if (current.message?.id == id) current.copy(message = null) else current
+        }
+    }
+
+    private fun showMessage(text: String, isError: Boolean = false) {
+        messageSeq += 1
+        _state.update { it.copy(message = UiMessage(id = messageSeq, text = text, isError = isError)) }
+    }
+
+    companion object {
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                ManagerViewModel(
+                    settingsStore = container.settingsStore,
+                    storageAccess = container.storageAccess,
+                    storageScanner = container.storageScanner,
+                    storageCleaner = container.storageCleaner,
+                    appRepository = container.appRepository,
+                    deviceStatusProvider = container.deviceStatusProvider,
+                )
+            }
+        }
+    }
+}
