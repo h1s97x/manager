@@ -325,6 +325,37 @@ class ManagerViewModelTest {
     }
 
     @Test
+    fun refreshHomeRefreshesDeviceAndAppListTogether() {
+        val f = fixture()
+        assertEquals(2, f.viewModel.state.value.apps.apps.size)
+        assertEquals(1, f.apps.calls)
+        f.apps.result = AppLoadResult(
+            apps = listOf(app("com.android.settings", "系统设置", 500L, system = true, installed = 500L)),
+            exactSizes = true,
+        )
+        f.viewModel.refreshHome()
+        val state = f.viewModel.state.value
+        assertEquals(2, f.apps.calls)
+        assertEquals(1, state.apps.apps.size)
+        assertFalse(state.apps.loading)
+        assertFalse(state.overview.loading)
+        assertEquals(1, state.overview.overview!!.installedAppCount)
+        assertEquals(0, state.overview.overview!!.userAppCount)
+    }
+
+    @Test
+    fun refreshHomeSurfacesAppsErrorWhileStillRefreshingOverview() {
+        val f = fixture()
+        f.apps.failure = IllegalStateException("读取失败")
+        f.viewModel.refreshHome()
+        val state = f.viewModel.state.value
+        assertEquals("读取失败", state.apps.error)
+        assertFalse(state.apps.loading)
+        assertFalse(state.overview.loading)
+        assertNotNull(state.overview.overview)
+    }
+
+    @Test
     fun storageTabWithoutPermissionDoesNotScanAndShowsPermissionMode() {
         val f = fixture(initialMode = StorageAccessMode.NONE)
         f.viewModel.selectTab(ManagerTab.STORAGE)

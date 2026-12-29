@@ -88,7 +88,7 @@ fun HomeScreen(
             actions = {
                 IconActionButton(
                     glyph = ManagerGlyph.REFRESH,
-                    onClick = viewModel::refreshOverview,
+                    onClick = viewModel::refreshHome,
                     contentDescription = "刷新设备状态",
                 )
             },

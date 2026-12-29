@@ -200,6 +200,12 @@ class ManagerViewModel(
         runCatching { storageAccess.openUninstall(packageName) }
     }
 
+    /** 首页右上角刷新：同时刷新设备状态与应用列表，避免应用安装或卸载后首页数量停留在旧值。 */
+    fun refreshHome() {
+        refreshApps()
+        refreshOverview()
+    }
+
     fun refreshOverview() {
         val requestId = ++overviewRequestSeq
         _state.update { it.copy(overview = it.overview.copy(loading = true, error = null)) }
