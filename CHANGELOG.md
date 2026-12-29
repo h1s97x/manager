@@ -48,7 +48,7 @@ The format is based on Keep a Changelog.
 
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 153 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,263,152 字节）；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
+- 验证状态：`:app:testDebugUnitTest` 全部 153 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,263,528 字节）；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
 - 人工验收：需真机 / 模拟器验证的场景整理为分步验收清单 `docs/acceptance.md`，覆盖权限引导、存储分析与扫描缓存、类别 / 文件详情与缩略图、缓存与空目录清理（含清理类型区分文案）、应用搜索与详情 / 卸载（含卸载后详情页自动关闭）、主题与配置重建；本轮未上机执行。
 
 ## [0.0.1] - 2026-12-29
