@@ -1,6 +1,7 @@
 package com.zenkit.manager.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,19 +11,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.domain.Formatters
@@ -45,6 +58,8 @@ import com.zenkit.manager.ui.components.StatusPill
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
+import com.zenkit.manager.ui.theme.ManagerShapes
+import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
 import com.zenkit.manager.ui.theme.successTone
 
@@ -55,8 +70,13 @@ fun AppsScreen(
 ) {
     val palette = LocalManagerColors.current
     val apps = state.apps
-    val visible = apps.visibleApps
+    val visible = remember(apps.apps, apps.sort, apps.filter, apps.query) { apps.visibleApps }
     val firstLoad = apps.loading && apps.apps.isEmpty()
+    val emptyAction: (() -> Unit)? = when {
+        apps.apps.isEmpty() -> viewModel::refreshApps
+        apps.searching -> ({ viewModel.changeAppQuery("") })
+        else -> null
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -221,9 +241,19 @@ fun AppsScreen(
                     }
                 }
 
+                AppSearchField(
+                    query = apps.query,
+                    onQueryChange = viewModel::changeAppQuery,
+                    modifier = Modifier.staggeredEntrance(3),
+                )
+
                 SectionHeader(
                     title = "应用列表",
-                    subtitle = if (firstLoad) "正在读取已安装应用…" else "当前显示 ${visible.size} 个",
+                    subtitle = when {
+                        firstLoad -> "正在读取已安装应用…"
+                        apps.searching -> "搜索「${apps.query.trim()}」· 显示 ${visible.size} 个"
+                        else -> "当前显示 ${visible.size} 个"
+                    },
                 )
             }
         }
@@ -233,14 +263,22 @@ fun AppsScreen(
                 item {
                     EmptyState(
                         glyph = ManagerGlyph.APPS,
-                        title = if (apps.apps.isEmpty()) "未读取到应用" else "没有符合条件的应用",
-                        message = if (apps.apps.isEmpty()) {
-                            "未读取到已安装应用，可尝试重新读取。"
-                        } else {
-                            "当前筛选条件下没有应用，换个条件试试。"
+                        title = when {
+                            apps.apps.isEmpty() -> "未读取到应用"
+                            apps.searching -> "没有找到匹配的应用"
+                            else -> "没有符合条件的应用"
                         },
-                        actionText = if (apps.apps.isEmpty()) "重新读取" else null,
-                        onAction = if (apps.apps.isEmpty()) viewModel::refreshApps else null,
+                        message = when {
+                            apps.apps.isEmpty() -> "未读取到已安装应用，可尝试重新读取。"
+                            apps.searching -> "没有名称或包名匹配的应用，换个关键词或清空搜索试试。"
+                            else -> "当前筛选条件下没有应用，换个条件试试。"
+                        },
+                        actionText = when {
+                            apps.apps.isEmpty() -> "重新读取"
+                            apps.searching -> "清空搜索"
+                            else -> null
+                        },
+                        onAction = emptyAction,
                     )
                 }
             } else {
@@ -260,6 +298,70 @@ fun AppsScreen(
             }
         }
     }
+}
+
+/** 应用搜索框：按名称或包名实时过滤，带清除按钮，键盘搜索键收起输入焦点。 */
+@Composable
+private fun AppSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalManagerColors.current
+    val focusManager = LocalFocusManager.current
+    val shape = ManagerShapes.Pill
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.text),
+        cursorBrush = SolidColor(palette.accent),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        modifier = modifier.fillMaxWidth(),
+        decorationBox = { innerTextField ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(shape)
+                    .background(palette.surfaceHigh)
+                    .border(1.dp, palette.hairline, shape)
+                    .padding(start = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ManagerIcon(glyph = ManagerGlyph.SEARCH, size = 18.dp, tint = palette.muted)
+                Spacer(Modifier.width(8.dp))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = "搜索应用名称或包名",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    innerTextField()
+                }
+                if (query.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .pressClickable(role = Role.Button, pressedScale = 0.88f) {
+                                onQueryChange("")
+                                focusManager.clearFocus()
+                            }
+                            .semantics { contentDescription = "清除搜索" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ManagerIcon(glyph = ManagerGlyph.CLOSE, size = 16.dp, tint = palette.muted)
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable

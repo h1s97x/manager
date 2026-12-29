@@ -59,11 +59,21 @@ object AppSorter {
         apps: List<InstalledAppInfo>,
         sort: AppSort = AppSort.SIZE_DESC,
         filter: AppFilter = AppFilter.ALL,
+        query: String = "",
     ): List<InstalledAppInfo> {
         val filtered = when (filter) {
             AppFilter.ALL -> apps
             AppFilter.USER -> apps.filter { !it.isSystem }
             AppFilter.SYSTEM -> apps.filter { it.isSystem }
+        }
+        val keyword = query.trim()
+        val matched = if (keyword.isEmpty()) {
+            filtered
+        } else {
+            filtered.filter { app ->
+                app.label.contains(keyword, ignoreCase = true) ||
+                    app.packageName.contains(keyword, ignoreCase = true)
+            }
         }
         val comparator: Comparator<InstalledAppInfo> = when (sort) {
             AppSort.SIZE_DESC -> compareByDescending<InstalledAppInfo> { it.size.totalBytes }
@@ -75,6 +85,6 @@ object AppSorter {
                 .thenBy { it.label.lowercase() }
                 .thenBy { it.packageName }
         }
-        return filtered.sortedWith(comparator)
+        return matched.sortedWith(comparator)
     }
 }

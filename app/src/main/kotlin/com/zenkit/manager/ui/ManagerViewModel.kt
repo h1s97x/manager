@@ -405,6 +405,12 @@ class ManagerViewModel(
         _state.update { it.copy(apps = it.apps.copy(filter = filter)) }
     }
 
+    fun changeAppQuery(query: String) {
+        val trimmed = query.take(MAX_APP_QUERY_LENGTH)
+        if (_state.value.apps.query == trimmed) return
+        _state.update { it.copy(apps = it.apps.copy(query = trimmed)) }
+    }
+
     fun dismissMessage(id: Long) {
         _state.update { current ->
             if (current.message?.id == id) current.copy(message = null) else current
@@ -417,6 +423,7 @@ class ManagerViewModel(
     }
 
     companion object {
+        private const val MAX_APP_QUERY_LENGTH = 64
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ManagerViewModel(

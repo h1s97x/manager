@@ -766,4 +766,37 @@ class ManagerViewModelTest {
         assertFalse(scan.scanning)
         assertEquals(1, f.cache.saveCount)
     }
+
+    @Test
+    fun changeAppQueryFiltersVisibleAppsAndCapsLength() {
+        val f = fixture(
+            appList = listOf(
+                app("com.example.user", "用户应用", 300L),
+                app("com.android.settings", "系统设置", 500L, system = true),
+                app("com.zenkit.camera", "相机", 200L),
+            ),
+        )
+        f.viewModel.changeAppQuery("  USER ")
+        var apps = f.viewModel.state.value.apps
+        assertTrue(apps.searching)
+        assertEquals(listOf("com.example.user"), apps.visibleApps.map { it.packageName })
+
+        f.viewModel.changeAppQuery("设置")
+        apps = f.viewModel.state.value.apps
+        assertEquals(listOf("com.android.settings"), apps.visibleApps.map { it.packageName })
+
+        f.viewModel.changeAppQuery("   ")
+        apps = f.viewModel.state.value.apps
+        assertFalse(apps.searching)
+        assertEquals(3, apps.visibleApps.size)
+
+        f.viewModel.changeAppQuery("x".repeat(100))
+        assertEquals(64, f.viewModel.state.value.apps.query.length)
+
+        f.viewModel.refreshApps()
+        assertEquals("x".repeat(64), f.viewModel.state.value.apps.query)
+
+        f.viewModel.changeAppQuery("")
+        assertEquals(3, f.viewModel.state.value.apps.visibleApps.size)
+    }
 }

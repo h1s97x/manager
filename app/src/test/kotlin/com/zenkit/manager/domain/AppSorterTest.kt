@@ -135,4 +135,32 @@ class AppSorterTest {
             assertEquals(listOf("com.b"), system.map { it.packageName })
         }
     }
+
+    @Test
+    fun searchMatchesLabelOrPackageIgnoringCaseAndTrimsSpaces() {
+        assertEquals(
+            listOf("com.c"),
+            AppSorter.apply(sample, filter = AppFilter.ALL, query = "  GAM ").map { it.packageName },
+        )
+        assertEquals(
+            listOf("com.a", "com.d", "com.b", "com.c"),
+            AppSorter.apply(sample, query = "com.").map { it.packageName },
+        )
+        assertEquals(
+            listOf("com.b"),
+            AppSorter.apply(sample, filter = AppFilter.SYSTEM, query = "beta").map { it.packageName },
+        )
+        assertEquals(
+            listOf("com.b", "com.d"),
+            AppSorter.apply(sample, sort = AppSort.NAME, query = "T").map { it.packageName },
+        )
+    }
+
+    @Test
+    fun blankOrUnmatchedSearchBehavesAsExpected() {
+        assertEquals(4, AppSorter.apply(sample, query = "").size)
+        assertEquals(4, AppSorter.apply(sample, query = "   ").size)
+        assertTrue(AppSorter.apply(sample, query = "no-such-app").isEmpty())
+        assertTrue(AppSorter.apply(sample, filter = AppFilter.USER, query = "Beta").isEmpty())
+    }
 }
