@@ -43,7 +43,7 @@ class AndroidAppRepository(
         }
         return AppLoadResult(
             apps = AppSorter.apply(apps, AppSort.SIZE_DESC, AppFilter.ALL),
-            exactSizes = apps.all { it.size.exact },
+            exactSizes = apps.isNotEmpty() && apps.all { it.size.exact },
         )
     }
 

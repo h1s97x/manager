@@ -45,7 +45,7 @@ data class ScanState(
 data class AppsState(
     val loading: Boolean = true,
     val apps: List<InstalledAppInfo> = emptyList(),
-    val exactSizes: Boolean = true,
+    val exactSizes: Boolean = false,
     val sort: AppSort = AppSort.SIZE_DESC,
     val filter: AppFilter = AppFilter.ALL,
     val error: String? = null,

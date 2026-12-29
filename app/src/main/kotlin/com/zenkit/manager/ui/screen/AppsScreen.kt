@@ -129,7 +129,9 @@ fun AppsScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = if (apps.exactSizes) {
+                            text = if (firstLoad) {
+                                "正在读取应用大小…"
+                            } else if (apps.exactSizes) {
                                 "大小包含安装包、数据与缓存（来自系统统计）"
                             } else {
                                 "当前仅统计安装包体积，未包含应用数据与缓存"
