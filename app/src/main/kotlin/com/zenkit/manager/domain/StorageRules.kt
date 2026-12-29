@@ -134,6 +134,20 @@ object StorageRules {
             .toList()
 
     /**
+     * 文件记录的淘汰顺序：体积小的先淘汰，体积相同时名称大、路径大的先淘汰，
+     * 因此保留下来的是「体积降序、名称升序、路径升序」的前 [MAX_FILES_KEPT] 条。
+     */
+    fun fileKeepWorstFirst(): Comparator<FileRecord> = compareBy<FileRecord> { it.sizeBytes }
+        .thenByDescending { it.name.lowercase() }
+        .thenByDescending { it.path }
+
+    /** 只保留体积最大的若干条文件记录，避免文件过多时先遍历到的文件挤掉更大的文件。 */
+    fun selectFileRecords(files: List<FileRecord>, limit: Int = MAX_FILES_KEPT): List<FileRecord> {
+        if (limit <= 0) return emptyList()
+        return files.sortedWith(fileKeepWorstFirst().reversed()).take(limit)
+    }
+
+    /**
      * 将同一目录下的同类文件归档，用于类别详情页展示。
      */
     fun groupByDirectory(files: List<FileRecord>, rootPath: String): List<CategoryGroup> {

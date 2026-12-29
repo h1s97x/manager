@@ -50,10 +50,10 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                 .sortedBy { it.path.lowercase(Locale.ROOT) }
                 .take(StorageRules.MAX_EMPTY_DIR_SUGGESTIONS),
             cacheDirs = cacheDirs,
-            truncated = session.truncated,
+            truncated = session.truncated || session.droppedFiles > 0,
             scannedAtMillis = System.currentTimeMillis(),
             unreadableDirs = session.unreadableDirs,
-            files = session.files.toList(),
+            files = session.keptFiles(),
         )
     }
 
@@ -62,7 +62,10 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
         val rootCanonical: String,
         val rootPrefix: String,
     ) {
-        val files = ArrayList<FileRecord>()
+        val fileHeap = java.util.PriorityQueue<FileRecord>(
+            StorageRules.MAX_FILES_KEPT + 1,
+            StorageRules.fileKeepWorstFirst(),
+        )
         val largeRecords = ArrayList<FileRecord>()
         val emptyDirs = ArrayList<EmptyDirSuggestion>()
         val cacheDirs = ArrayList<CacheSuggestion>()
@@ -75,6 +78,24 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
         var unreadableDirs = 0
         var truncated = false
         var limitReached = false
+        var droppedFiles = 0
+
+        /** 用大小为上限的堆保留体积最大的文件记录，避免 8 万条记录全部驻留内存。 */
+        fun keepFile(record: FileRecord) {
+            if (fileHeap.size < StorageRules.MAX_FILES_KEPT) {
+                fileHeap.add(record)
+                return
+            }
+            val worst = fileHeap.peek() ?: return
+            if (StorageRules.fileKeepWorstFirst().compare(record, worst) > 0) {
+                fileHeap.poll()
+                fileHeap.add(record)
+            }
+            droppedFiles++
+        }
+
+        fun keptFiles(): List<FileRecord> =
+            fileHeap.sortedWith(StorageRules.fileKeepWorstFirst().reversed())
 
         fun run() {
             visitedCanonical.add(rootCanonical)
@@ -180,9 +201,7 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                         lastModified = entry.lastModified(),
                         category = category,
                     )
-                    if (files.size < StorageRules.MAX_FILES_KEPT) {
-                        files.add(record)
-                    }
+                    keepFile(record)
                     if (length >= StorageRules.LARGE_FILE_THRESHOLD_BYTES && largeRecords.size < MAX_LARGE_CANDIDATES) {
                         largeRecords.add(record)
                     }

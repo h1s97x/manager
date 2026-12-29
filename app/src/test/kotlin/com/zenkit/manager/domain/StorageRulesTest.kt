@@ -177,4 +177,35 @@ class StorageRulesTest {
         assertEquals(5L, groups[2].directory.lastModified)
         assertEquals(listOf("b.jpg", "c.jpg"), groups[0].files.map { it.name })
     }
+
+    @Test
+    fun selectFileRecordsKeepsLargestWithDeterministicTieBreak() {
+        assertTrue(StorageRules.selectFileRecords(emptyList()).isEmpty())
+        assertTrue(StorageRules.selectFileRecords(listOf(file("$root/a.bin", 100)), limit = 0).isEmpty())
+        assertTrue(StorageRules.selectFileRecords(listOf(file("$root/a.bin", 100)), limit = -1).isEmpty())
+
+        val files = listOf(
+            file("$root/b.bin", 100),
+            file("$root/A.bin", 500),
+            file("$root/a.bin", 100),
+            file("$root/c.bin", 300),
+            file("$root/d.bin", 100),
+        )
+        assertEquals(
+            listOf("A.bin", "c.bin", "a.bin", "b.bin", "d.bin"),
+            StorageRules.selectFileRecords(files, limit = 10).map { it.name },
+        )
+
+        val top = StorageRules.selectFileRecords(files, limit = 3)
+        assertEquals(listOf("A.bin", "c.bin", "a.bin"), top.map { it.name })
+
+        val topWithPathTie = StorageRules.selectFileRecords(
+            listOf(
+                FileRecord("$root/dir1/same.bin", "same.bin", 100, 1L, StorageCategory.OTHER),
+                FileRecord("$root/dir2/same.bin", "same.bin", 100, 1L, StorageCategory.OTHER),
+            ),
+            limit = 1,
+        )
+        assertEquals("$root/dir1/same.bin", topWithPathTie.single().path)
+    }
 }
