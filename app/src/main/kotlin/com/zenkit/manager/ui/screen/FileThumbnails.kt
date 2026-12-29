@@ -87,6 +87,8 @@ private object ThumbnailLoader {
     suspend fun load(record: FileRecord): Bitmap? = withContext(Dispatchers.IO) {
         val cacheKey = key(record)
         runCatching {
+            // 同一文件可能被多个列表同时请求，解码前再查一次缓存避免重复解码。
+            cache.get(cacheKey)?.let { return@runCatching it }
             val bitmap = if (record.category == StorageCategory.IMAGES) {
                 decodeImage(record.path)
             } else {

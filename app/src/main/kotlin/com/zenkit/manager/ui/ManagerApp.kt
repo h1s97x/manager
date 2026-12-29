@@ -26,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,8 +82,11 @@ fun ManagerApp(viewModel: ManagerViewModel) {
         val palette = LocalManagerColors.current
         val snackbarHostState = remember { SnackbarHostState() }
         val message = state.message
+        // 消息关闭后 Snackbar 仍有退场动画，保留上一条消息的错误标记避免配色提前跳变。
+        var lastMessageWasError by remember { mutableStateOf(false) }
         LaunchedEffect(message?.id) {
             if (message != null) {
+                lastMessageWasError = message.isError
                 snackbarHostState.showSnackbar(message = message.text)
                 viewModel.dismissMessage(message.id)
             }
@@ -97,7 +102,7 @@ fun ManagerApp(viewModel: ManagerViewModel) {
                         hostState = snackbarHostState,
                         modifier = Modifier.padding(horizontal = 12.dp),
                     ) { data ->
-                        val isError = message?.isError == true
+                        val isError = message?.isError ?: lastMessageWasError
                         Snackbar(
                             snackbarData = data,
                             shape = ManagerShapes.Control,

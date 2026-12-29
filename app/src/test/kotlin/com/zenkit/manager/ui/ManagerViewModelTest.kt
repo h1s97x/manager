@@ -103,8 +103,10 @@ class ManagerViewModelTest {
     private class FakeScanner(var result: StorageScanResult) : StorageScanner {
         var calls = 0
         var failure: Throwable? = null
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         override suspend fun scan(): StorageScanResult {
             calls += 1
+            gate?.await()
             failure?.let { throw it }
             return result
         }
@@ -798,5 +800,31 @@ class ManagerViewModelTest {
 
         f.viewModel.changeAppQuery("")
         assertEquals(3, f.viewModel.state.value.apps.visibleApps.size)
+    }
+
+    @Test
+    fun deleteAndCleanAreIgnoredWhileScanning() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        assertEquals(1, f.scanner.calls)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.scanner.gate = gate
+        f.viewModel.startScan()
+        assertTrue(f.viewModel.state.value.scan.scanning)
+
+        f.viewModel.deleteFile(sampleFile)
+        f.viewModel.cleanCache()
+        f.viewModel.cleanEmptyDirs()
+        assertTrue(f.cleaner.deleted.isEmpty())
+        assertEquals(0, f.cleaner.cacheCalls)
+        assertEquals(0, f.cleaner.emptyCalls)
+        assertFalse(f.viewModel.state.value.cleaning)
+        assertNull(f.viewModel.state.value.message)
+
+        gate.complete(Unit)
+        assertFalse(f.viewModel.state.value.scan.scanning)
+        f.viewModel.deleteFile(sampleFile)
+        assertEquals(listOf(sampleFile.path), f.cleaner.deleted)
+        assertNotNull(f.viewModel.state.value.message)
     }
 }

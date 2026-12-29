@@ -301,8 +301,9 @@ class ManagerViewModel(
     }
 
     fun deleteFile(record: FileRecord) {
-        if (_state.value.cleaning) return
-        val scanResult = _state.value.scan.result ?: return
+        val current = _state.value
+        if (current.cleaning || current.scan.scanning) return
+        val scanResult = current.scan.result ?: return
         _state.update { it.copy(cleaning = true) }
         scope.launch {
             val result = runCatching { storageCleaner.deleteFile(scanResult.rootPath, record.path) }
@@ -327,7 +328,7 @@ class ManagerViewModel(
 
     fun cleanCache(suggestions: List<CacheSuggestion>? = null) {
         val current = _state.value
-        if (current.cleaning) return
+        if (current.cleaning || current.scan.scanning) return
         val result = current.scan.result ?: return
         val targets = suggestions ?: result.cacheDirs
         if (targets.isEmpty()) return
@@ -352,7 +353,7 @@ class ManagerViewModel(
 
     fun cleanEmptyDirs(dirs: List<EmptyDirSuggestion>? = null) {
         val current = _state.value
-        if (current.cleaning) return
+        if (current.cleaning || current.scan.scanning) return
         val result = current.scan.result ?: return
         val targets = dirs ?: result.emptyDirs
         if (targets.isEmpty()) return

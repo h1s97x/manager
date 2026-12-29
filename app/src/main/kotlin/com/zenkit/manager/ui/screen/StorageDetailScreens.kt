@@ -108,7 +108,7 @@ fun CategoryDetailScreen(
                         tint = palette.warning,
                     )
                 }
-                val files = result.filesIn(category)
+                val files = remember(result, category) { result.filesIn(category) }
                 if (files.isEmpty()) {
                     EmptyState(
                         glyph = categoryGlyph(category),
@@ -116,7 +116,9 @@ fun CategoryDetailScreen(
                         message = "扫描到的${category.label}文件会显示在这里。",
                     )
                 } else {
-                    val groups = StorageRules.groupByDirectory(files, result.rootPath)
+                    val groups = remember(files, result.rootPath) {
+                        StorageRules.groupByDirectory(files, result.rootPath)
+                    }
                     groups.forEachIndexed { index, group ->
                         Column(modifier = Modifier.staggeredEntrance(index + 1)) {
                             val relativeDir = relativeDisplayPath(result.rootPath, group.directory.path)
@@ -335,7 +337,7 @@ fun FileDetailScreen(
                 SecondaryButton(
                     text = "删除文件",
                     onClick = { showConfirm = true },
-                    enabled = !state.cleaning,
+                    enabled = !state.cleaning && !state.scan.scanning,
                     modifier = Modifier.fillMaxWidth(),
                     glyph = ManagerGlyph.TRASH,
                     tint = palette.danger,
@@ -358,7 +360,7 @@ fun FileDetailScreen(
             message = "将永久删除「${record.name}」（${Formatters.formatBytes(record.sizeBytes)}），删除后无法恢复。",
             confirmText = if (state.cleaning) "正在删除…" else "确认删除",
             onConfirm = {
-                if (!state.cleaning) {
+                if (!state.cleaning && !state.scan.scanning) {
                     showConfirm = false
                     viewModel.deleteFile(record)
                 }
