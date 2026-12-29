@@ -43,7 +43,7 @@ import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
-import com.zenkit.manager.ui.theme.bounceClick
+import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
 
 @Composable

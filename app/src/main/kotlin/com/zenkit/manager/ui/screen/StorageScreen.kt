@@ -52,7 +52,7 @@ import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.components.VerticalDivider
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
-import com.zenkit.manager.ui.theme.bounceClick
+import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
 
 @Composable
@@ -315,7 +315,7 @@ private fun CategoryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .bounceClick(onClick = onClick)
+            .pressClickable(onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -412,7 +412,7 @@ private fun FileListRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .bounceClick(onClick = onClick)
+            .pressClickable(onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

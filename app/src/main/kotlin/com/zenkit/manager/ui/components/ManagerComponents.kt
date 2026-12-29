@@ -40,7 +40,7 @@ import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.theme.ManagerMotion
-import com.zenkit.manager.ui.theme.bounceClick
+import com.zenkit.manager.ui.theme.pressClickable
 
 @Composable
 fun ManagerCard(
@@ -57,7 +57,7 @@ fun ManagerCard(
         .clip(shape)
         .background(containerColor)
         .border(1.dp, palette.hairline, shape)
-    val interactive = if (onClick != null) base.bounceClick(onClick = onClick) else base
+    val interactive = if (onClick != null) base.pressClickable(onClick = onClick) else base
     // 用 Column 承载内容，避免调用方直接传入多个子项时在 Box 中彼此重叠。
     Column(modifier = interactive.padding(contentPadding)) {
         content()
@@ -113,7 +113,7 @@ fun SectionHeader(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .bounceClick(onClick = onAction)
+                    .pressClickable(onClick = onAction)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
@@ -146,7 +146,7 @@ fun ManagerTopBar(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .bounceClick(onClick = onBack),
+                    .pressClickable(onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
                 ManagerIcon(glyph = ManagerGlyph.BACK, size = 22.dp)
@@ -189,7 +189,7 @@ fun IconActionButton(
         modifier = modifier
             .size(40.dp)
             .clip(CircleShape)
-            .bounceClick(enabled = enabled, onClick = onClick),
+            .pressClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         ManagerIcon(
@@ -216,7 +216,7 @@ fun ManagerChip(
         modifier = modifier
             .clip(shape)
             .background(background)
-            .bounceClick(onClick = onClick)
+            .pressClickable(onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,

@@ -54,7 +54,7 @@ import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.theme.ManagerMotion
 import com.zenkit.manager.ui.theme.ManagerTheme
-import com.zenkit.manager.ui.theme.bounceClick
+import com.zenkit.manager.ui.theme.pressClickable
 
 @Composable
 fun ManagerApp(viewModel: ManagerViewModel) {
@@ -217,7 +217,7 @@ private fun ManagerBottomBar(
                         .padding(horizontal = 2.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(pillColor)
-                        .bounceClick(onClick = { onSelect(tab) })
+                        .pressClickable(onClick = { onSelect(tab) })
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
