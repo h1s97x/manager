@@ -621,6 +621,36 @@ class ManagerViewModelTest {
     }
 
     @Test
+    fun successfulAppsRefreshClosesDetailForUninstalledApp() {
+        val f = fixture()
+        f.viewModel.openRoute(ManagerRoute.AppDetail("com.example.user"))
+        f.apps.result = AppLoadResult(
+            apps = listOf(app("com.android.settings", "系统设置", 500L, system = true, installed = 500L)),
+            exactSizes = true,
+        )
+        f.viewModel.refreshApps()
+        assertNull(f.viewModel.state.value.route)
+        assertEquals(1, f.viewModel.state.value.apps.apps.size)
+    }
+
+    @Test
+    fun successfulAppsRefreshKeepsDetailWhenAppStillPresent() {
+        val f = fixture()
+        f.viewModel.openRoute(ManagerRoute.AppDetail("com.example.user"))
+        f.viewModel.refreshApps()
+        assertEquals(ManagerRoute.AppDetail("com.example.user"), f.viewModel.state.value.route)
+    }
+
+    @Test
+    fun appsRefreshDoesNotCloseFileDetailRoute() {
+        val f = fixture()
+        f.viewModel.openRoute(ManagerRoute.FileDetail(sampleFile))
+        f.apps.result = AppLoadResult(apps = emptyList(), exactSizes = false)
+        f.viewModel.refreshApps()
+        assertEquals(ManagerRoute.FileDetail(sampleFile), f.viewModel.state.value.route)
+    }
+
+    @Test
     fun cleanupHistoryIsLoadedOnInit() {
         val existing = CleanupRecord(CleanupKind.CACHE, 1_700_000_000_000L, 3, 4096L)
         val f = fixture(initialHistory = listOf(existing))

@@ -242,6 +242,11 @@ class ManagerViewModel(
             if (requestId != appsRequestSeq) return@launch
             result.onSuccess { loaded ->
                 _state.update { current ->
+                    val currentRoute = current.route
+                    // 从系统卸载流程返回后应用已不在列表中，自动关闭详情页回到列表，
+                    // 避免停留在「应用不存在或已卸载」的空态。
+                    val staleAppDetail = currentRoute is ManagerRoute.AppDetail &&
+                        loaded.apps.none { it.packageName == currentRoute.packageName }
                     val overview = current.overview.overview?.copy(
                         installedAppCount = loaded.apps.size,
                         userAppCount = loaded.apps.count { !it.isSystem },
@@ -255,6 +260,7 @@ class ManagerViewModel(
                             error = null,
                         ),
                         overview = if (overview != null) current.overview.copy(overview = overview) else current.overview,
+                        route = if (staleAppDetail) null else currentRoute,
                     )
                 }
             }.onFailure { error ->
