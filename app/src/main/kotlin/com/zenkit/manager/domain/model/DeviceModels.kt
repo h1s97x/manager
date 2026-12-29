@@ -28,10 +28,15 @@ enum class BatteryState(val label: String) {
     UNKNOWN("未知"),
 }
 
+/** 电量百分比未知时 [percent] 为负值，界面应显示占位符而不是 0%。 */
 data class BatteryStatus(
     val percent: Int,
     val state: BatteryState,
-)
+) {
+    val hasPercent: Boolean get() = percent in 0..100
+    val percentText: String get() = if (hasPercent) "$percent%" else "--"
+    val progress: Float get() = if (hasPercent) percent / 100f else 0f
+}
 
 data class DeviceOverview(
     val storage: DeviceStorageStatus,

@@ -78,7 +78,7 @@ class AndroidDeviceStatusProvider(private val context: Context) : DeviceStatusPr
             BatteryManager.BATTERY_STATUS_NOT_CHARGING -> BatteryState.NOT_CHARGING
             else -> BatteryState.UNKNOWN
         }
-        return BatteryStatus(percent = percent.coerceIn(0, 100), state = state)
+        return BatteryStatus(percent = percent.takeIf { it in 0..100 } ?: -1, state = state)
     }
 
     private fun readBatteryIntent(): Intent? {

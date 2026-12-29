@@ -458,10 +458,10 @@ private fun BatteryCard(
         value = when {
             loading && battery == null -> "读取中…"
             battery == null -> "--"
-            else -> "${battery.percent}%"
+            else -> battery.percentText
         },
         caption = battery?.state?.label ?: "电量状态",
-        progress = (battery?.percent ?: 0) / 100f,
+        progress = battery?.progress ?: 0f,
         modifier = modifier,
     )
 }

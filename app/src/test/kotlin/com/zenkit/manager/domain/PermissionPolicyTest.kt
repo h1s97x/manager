@@ -94,5 +94,24 @@ class DeviceModelsTest {
         val battery = BatteryStatus(percent = 82, state = BatteryState.CHARGING)
         assertEquals("充电中", battery.state.label)
         assertEquals(82, battery.percent)
+        assertTrue(battery.hasPercent)
+        assertEquals("82%", battery.percentText)
+        assertEquals(0.82f, battery.progress)
+    }
+
+    @Test
+    fun batteryUnknownPercentShowsPlaceholder() {
+        val unknown = BatteryStatus(percent = -1, state = BatteryState.UNKNOWN)
+        assertFalse(unknown.hasPercent)
+        assertEquals("--", unknown.percentText)
+        assertEquals(0f, unknown.progress)
+        // 越界数值同样按未知处理
+        assertFalse(BatteryStatus(percent = 120, state = BatteryState.CHARGING).hasPercent)
+        assertEquals("--", BatteryStatus(percent = 120, state = BatteryState.CHARGING).percentText)
+        // 0% 是有效电量，不应被当作未知
+        val empty = BatteryStatus(percent = 0, state = BatteryState.DISCHARGING)
+        assertTrue(empty.hasPercent)
+        assertEquals("0%", empty.percentText)
+        assertEquals(0f, empty.progress)
     }
 }
