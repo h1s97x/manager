@@ -22,12 +22,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.zenkit.manager.BuildConfig
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
@@ -58,9 +62,13 @@ fun PermissionScreen(
             Manifest.permission.WRITE_EXTERNAL_STORAGE,
         )
     }
+    var legacyDenied by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
-    ) { _ -> viewModel.onResume() }
+    ) { grants ->
+        legacyDenied = grants.isEmpty() || grants.values.any { !it }
+        viewModel.onResume()
+    }
 
     Column(
         modifier = Modifier
@@ -191,13 +199,31 @@ fun PermissionScreen(
                     modifier = Modifier.fillMaxWidth(),
                     glyph = ManagerGlyph.REFRESH,
                 )
+                if (!needsAllFiles && legacyDenied) {
+                    // 传统权限被拒绝后可能不再弹出系统授权框，提供应用详情入口便于手动开启。
+                    SecondaryButton(
+                        text = "前往应用详情手动授权",
+                        onClick = { viewModel.openAppDetails(BuildConfig.APPLICATION_ID) },
+                        modifier = Modifier.fillMaxWidth(),
+                        glyph = ManagerGlyph.SETTINGS,
+                    )
+                }
+            }
+
+            if (!needsAllFiles && legacyDenied) {
+                InlineNotice(
+                    text = "未获得存储读写权限。若系统不再弹出授权弹窗，请在应用详情 → 权限中手动开启存储权限。",
+                    glyph = ManagerGlyph.WARNING,
+                    tint = palette.warning,
+                    modifier = Modifier.staggeredEntrance(4),
+                )
             }
 
             InlineNotice(
                 text = "本应用完全离线运行，不申请网络权限；文件名称、大小等信息只在本机读取与展示。",
                 glyph = ManagerGlyph.LOCK,
                 tint = palette.success,
-                modifier = Modifier.staggeredEntrance(4),
+                modifier = Modifier.staggeredEntrance(5),
             )
         }
     }
