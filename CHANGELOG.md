@@ -14,9 +14,15 @@ The format is based on Keep a Changelog.
 - 扫描结果缓存：启动时读入上次扫描结果（应用私有缓存目录 `scan_cache_v1.txt`，上限 8 MB），进入存储页先展示缓存并标注「上次扫描 · 缓存」，点右上角可重新扫描；扫描成功才覆盖缓存，失败保留旧缓存。
 - 领域、存储与 ViewModel 新增对应单元测试（`ThumbnailPolicyTest`、`CleanupHistoryTest`、`PreferencesCleanupHistoryStoreTest`、`ScanCacheCodecTest`、`FileScanCacheStoreTest` 及 ViewModel 用例）。
 
+### Fixed
+
+- 设备概览刷新时以当前应用列表统计为准，修复并发刷新时已安装 / 第三方应用数量被旧参数覆盖为 0 的问题。
+- 电量百分比无法读取时首页电量卡显示「--」并保持空进度，不再误显示为 0%；越界值同样按未知处理。
+- 应用列表为空或首次加载完成前不再标记「精确大小」，仓库对空列表返回 `exactSizes=false`，加载中显示「正在读取应用大小…」。
+
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 85 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
+- 验证状态：`:app:testDebugUnitTest` 全部 87 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,054,135 字节）；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
 
 ## [0.0.1] - 2026-12-29
 

@@ -7,7 +7,8 @@
 - [x] 应用通知设置入口：应用详情页「通知设置」跳转系统通知设置页，失败回退系统应用详情页
 - [x] 扫描结果缓存：应用私有 cacheDir 保存上次扫描结果（`scan_cache_v1.txt`，上限 8 MB），启动先展示缓存并提示可重新扫描，扫描成功才覆盖，失败保留旧缓存
 - [x] 相关单元测试：缩略图策略、清理历史、扫描缓存编解码 / 文件存储、通知设置跳转与 ViewModel 用例
-- [x] 验证：`:app:testDebugUnitTest` 85 项通过（0 失败 0 跳过），`:app:assembleDebug` 通过，`aapt2 dump permissions` 确认无 `INTERNET`
+- [x] 健壮性修复：概览刷新保留最新应用统计；电量未知显示「--」；应用列表为空 / 加载前不标记精确大小；补充对应单测
+- [x] 验证：`:app:testDebugUnitTest` 87 项通过（0 失败 0 跳过），`:app:assembleDebug` 通过，`aapt2 dump permissions` 确认无 `INTERNET`
 - [ ] 应用通知批量管理、自启动管理：系统无批量开关通知的公开 API，自启动管理受厂商 ROM 限制且无标准 API，需真机逐厂商评估（本轮仅提供系统通知设置页跳转）
 - [ ] 外置存储卡卷扫描：需多卷数据模型与存储访问重构，并依赖真机 / 可移动存储验证（本轮未做）
 - [ ] Instrumented / Compose UI 自动化测试：需模拟器或真机（本轮未做）
