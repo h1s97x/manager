@@ -221,11 +221,18 @@ private fun CompactFileRow(
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(
-            glyph = categoryGlyph(record.category),
+        FileThumbnail(
+            record = record,
             tone = tone,
             size = 38.dp,
-            iconSize = 19.dp,
+            fallback = {
+                IconBadge(
+                    glyph = categoryGlyph(record.category),
+                    tone = tone,
+                    size = 38.dp,
+                    iconSize = 19.dp,
+                )
+            },
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -389,15 +396,23 @@ private fun FileHero(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(68.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(palette.surface.copy(alpha = 0.64f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                ManagerIcon(glyph = categoryGlyph(record.category), size = 34.dp, tint = tone.foreground)
-            }
+            FileThumbnail(
+                record = record,
+                tone = tone,
+                size = 68.dp,
+                shape = RoundedCornerShape(22.dp),
+                fallback = {
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(palette.surface.copy(alpha = 0.64f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ManagerIcon(glyph = categoryGlyph(record.category), size = 34.dp, tint = tone.foreground)
+                    }
+                },
+            )
             Spacer(Modifier.height(12.dp))
             Text(
                 text = record.name,

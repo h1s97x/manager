@@ -506,11 +506,18 @@ private fun FileListRow(
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBadge(
-            glyph = categoryGlyph(record.category),
+        FileThumbnail(
+            record = record,
             tone = tone,
             size = 40.dp,
-            iconSize = 20.dp,
+            fallback = {
+                IconBadge(
+                    glyph = categoryGlyph(record.category),
+                    tone = tone,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                )
+            },
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
