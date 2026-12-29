@@ -281,7 +281,12 @@ private fun AppHeroCard(
                     .border(1.dp, tone.foreground.copy(alpha = 0.10f), RoundedCornerShape(26.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                AppIcon(packageName = app.packageName, label = app.label, size = 68.dp)
+                AppIcon(
+                    packageName = app.packageName,
+                    label = app.label,
+                    size = 68.dp,
+                    updateStamp = app.lastUpdateTime,
+                )
             }
             Spacer(Modifier.height(12.dp))
             Text(

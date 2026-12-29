@@ -37,14 +37,17 @@ fun AppIcon(
     label: String,
     modifier: Modifier = Modifier,
     size: Dp = 42.dp,
+    updateStamp: Long = 0L,
 ) {
     val context = LocalContext.current
-    var bitmap by remember(packageName) {
-        mutableStateOf(AppIconLoader.peek(packageName))
+    // 缓存键带上应用最后更新时间，应用升级更换图标后不会继续显示旧图标。
+    val cacheKey = remember(packageName, updateStamp) { AppIconLoader.cacheKey(packageName, updateStamp) }
+    var bitmap by remember(cacheKey) {
+        mutableStateOf(AppIconLoader.peek(cacheKey))
     }
-    LaunchedEffect(context, packageName) {
+    LaunchedEffect(context, cacheKey) {
         if (bitmap == null) {
-            bitmap = AppIconLoader.load(context, packageName)
+            bitmap = AppIconLoader.load(context, cacheKey, packageName)
         }
     }
     val shape = RoundedCornerShape(size * 0.27f)
@@ -80,17 +83,19 @@ private object AppIconLoader {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount.coerceAtLeast(1)
     }
 
-    fun peek(packageName: String): ImageBitmap? = runCatching {
-        cache.get(packageName)?.asImageBitmap()
+    fun cacheKey(packageName: String, updateStamp: Long): String = "$packageName@$updateStamp"
+
+    fun peek(key: String): ImageBitmap? = runCatching {
+        cache.get(key)?.asImageBitmap()
     }.getOrNull()
 
-    suspend fun load(context: Context, packageName: String): ImageBitmap? = withContext(Dispatchers.IO) {
+    suspend fun load(context: Context, key: String, packageName: String): ImageBitmap? = withContext(Dispatchers.IO) {
         runCatching {
             // 同一应用图标可能被列表项与详情页同时请求，读取前再查一次缓存避免重复解码。
-            cache.get(packageName)?.let { return@runCatching it.asImageBitmap() }
+            cache.get(key)?.let { return@runCatching it.asImageBitmap() }
             val bitmap = context.packageManager.getApplicationIcon(packageName)
                 .toBitmap(width = 96, height = 96)
-            cache.put(packageName, bitmap)
+            cache.put(key, bitmap)
             bitmap.asImageBitmap()
         }.getOrNull()
     }

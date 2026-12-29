@@ -388,7 +388,12 @@ fun AppRowContent(app: InstalledAppInfo) {
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppIcon(packageName = app.packageName, label = app.label, size = 44.dp)
+        AppIcon(
+            packageName = app.packageName,
+            label = app.label,
+            size = 44.dp,
+            updateStamp = app.lastUpdateTime,
+        )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
