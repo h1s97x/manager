@@ -1,5 +1,8 @@
 package com.zenkit.manager.ui.screen
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -8,8 +11,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,13 +39,12 @@ fun AppIcon(
     size: Dp = 42.dp,
 ) {
     val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, packageName) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                context.packageManager.getApplicationIcon(packageName)
-                    .toBitmap(width = 96, height = 96)
-                    .asImageBitmap()
-            }.getOrNull()
+    var bitmap by remember(packageName) {
+        mutableStateOf(AppIconLoader.peek(packageName))
+    }
+    LaunchedEffect(context, packageName) {
+        if (bitmap == null) {
+            bitmap = AppIconLoader.load(context, packageName)
         }
     }
     val shape = RoundedCornerShape(size * 0.27f)
@@ -65,5 +70,28 @@ fun AppIcon(
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
+    }
+}
+
+private object AppIconLoader {
+    private const val MAX_CACHE_BYTES = 4 * 1024 * 1024
+
+    private val cache = object : LruCache<String, Bitmap>(MAX_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount.coerceAtLeast(1)
+    }
+
+    fun peek(packageName: String): ImageBitmap? = runCatching {
+        cache.get(packageName)?.asImageBitmap()
+    }.getOrNull()
+
+    suspend fun load(context: Context, packageName: String): ImageBitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            // 同一应用图标可能被列表项与详情页同时请求，读取前再查一次缓存避免重复解码。
+            cache.get(packageName)?.let { return@runCatching it.asImageBitmap() }
+            val bitmap = context.packageManager.getApplicationIcon(packageName)
+                .toBitmap(width = 96, height = 96)
+            cache.put(packageName, bitmap)
+            bitmap.asImageBitmap()
+        }.getOrNull()
     }
 }
