@@ -117,4 +117,39 @@ class FileScanCacheStoreTest {
             assertNull(store.load())
         }
     }
+
+    @Test
+    fun saveLimitCountsUtf8BytesNotCharacters() = withTempDir { dir ->
+        runBlocking {
+            val result = sampleResult().copy(
+                largeFiles = listOf(
+                    FileRecord(
+                        path = "/storage/emulated/0/下载/大型文件.zip",
+                        name = "大型文件.zip",
+                        sizeBytes = 1024L,
+                        lastModified = 1L,
+                        category = StorageCategory.PACKAGES,
+                    ),
+                ),
+                files = emptyList(),
+                cacheDirs = emptyList(),
+                emptyDirs = emptyList(),
+            )
+            val encoded = com.zenkit.manager.domain.model.ScanCacheCodec.encode(result)
+            val utf8Bytes = encoded.toByteArray(Charsets.UTF_8).size
+            assertTrue(utf8Bytes > encoded.length, "中文内容 UTF-8 字节数应大于字符数")
+
+            val tooSmall = File(dir, "too-small.txt")
+            // 上限介于字符数与 UTF-8 字节数之间：按字符数判断会误保存，按字节数判断应跳过。
+            FileScanCacheStore(tooSmall, maxBytes = encoded.length.toLong()).save(result)
+            assertFalse(tooSmall.exists())
+            assertNull(FileScanCacheStore(tooSmall, maxBytes = encoded.length.toLong()).load())
+
+            val exact = File(dir, "exact.txt")
+            val exactStore = FileScanCacheStore(exact, maxBytes = utf8Bytes.toLong())
+            exactStore.save(result)
+            assertTrue(exact.isFile)
+            assertEquals(result, exactStore.load())
+        }
+    }
 }

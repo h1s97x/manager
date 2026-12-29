@@ -29,12 +29,13 @@ class FileScanCacheStore(
             runCatching {
                 val parent = cacheFile.parentFile
                 parent?.mkdirs()
-                val encoded = ScanCacheCodec.encode(result)
-                if (encoded.length > maxBytes) return@withContext
+                // 上限按 UTF-8 字节数判断：load 也按文件字节数校验，中文文件名每个字占 3 字节。
+                val encoded = ScanCacheCodec.encode(result).toByteArray(Charsets.UTF_8)
+                if (encoded.size > maxBytes) return@withContext
                 val temp = File(parent, cacheFile.name + ".tmp")
-                temp.writeText(encoded)
+                temp.writeBytes(encoded)
                 if (!temp.renameTo(cacheFile)) {
-                    cacheFile.writeText(encoded)
+                    cacheFile.writeBytes(encoded)
                     temp.delete()
                 }
             }
