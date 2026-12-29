@@ -209,7 +209,16 @@ class ManagerViewModel(
                 )
             }
             result.onSuccess { overview ->
-                _state.update { it.copy(overview = OverviewState(loading = false, overview = overview, error = null)) }
+                _state.update { current ->
+                    // 应用数量与精确大小以当前应用列表状态为准，避免并发刷新时被旧参数覆盖。
+                    val apps = current.apps
+                    val merged = overview.copy(
+                        installedAppCount = apps.apps.size,
+                        userAppCount = apps.userCount,
+                        exactAppSizes = apps.exactSizes,
+                    )
+                    current.copy(overview = OverviewState(loading = false, overview = merged, error = null))
+                }
             }.onFailure { error ->
                 _state.update {
                     it.copy(overview = it.overview.copy(loading = false, error = error.message ?: "设备状态读取失败"))

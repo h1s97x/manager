@@ -280,6 +280,19 @@ class ManagerViewModelTest {
         // 概览中的应用数量应随应用列表同步
         assertEquals(2, state.overview.overview!!.installedAppCount)
         assertEquals(1, state.overview.overview!!.userAppCount)
+        assertTrue(state.overview.overview!!.exactAppSizes)
+    }
+
+    @Test
+    fun overviewRefreshUsesLatestAppCountsFromAppsState() {
+        val f = fixture()
+        // FakeDevice 返回的概览固定为 0/0/false，模拟设备状态在应用列表加载前完成读取。
+        f.viewModel.refreshOverview()
+        val merged = f.viewModel.state.value.overview.overview
+        assertNotNull(merged)
+        assertEquals(2, merged.installedAppCount)
+        assertEquals(1, merged.userAppCount)
+        assertTrue(merged.exactAppSizes)
     }
 
     @Test
