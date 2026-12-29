@@ -3,10 +3,10 @@ package com.zenkit.manager.domain
 import com.zenkit.manager.domain.model.BatteryState
 import com.zenkit.manager.domain.model.BatteryStatus
 import com.zenkit.manager.domain.model.DeviceStorageStatus
-import com.zenkit.manager.domain.model.MemoryStatus
-import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.domain.model.ManagerSettings
+import com.zenkit.manager.domain.model.MemoryStatus
 import com.zenkit.manager.domain.model.SettingsCodec
+import com.zenkit.manager.domain.model.ThemeMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

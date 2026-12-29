@@ -33,13 +33,11 @@ class AndroidDeviceStatusProvider(private val context: Context) : DeviceStatusPr
         )
     }
 
-    fun storageStatus(): DeviceStorageStatus {
-        return try {
-            val stat = StatFs(Environment.getExternalStorageDirectory().absolutePath)
-            DeviceStorageStatus(totalBytes = stat.totalBytes, availableBytes = stat.availableBytes)
-        } catch (_: Exception) {
-            DeviceStorageStatus(totalBytes = 0L, availableBytes = 0L)
-        }
+    fun storageStatus(): DeviceStorageStatus = try {
+        val stat = StatFs(Environment.getExternalStorageDirectory().absolutePath)
+        DeviceStorageStatus(totalBytes = stat.totalBytes, availableBytes = stat.availableBytes)
+    } catch (_: Exception) {
+        DeviceStorageStatus(totalBytes = 0L, availableBytes = 0L)
     }
 
     fun memoryStatus(): MemoryStatus {

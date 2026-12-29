@@ -2,8 +2,8 @@ package com.zenkit.manager.domain
 
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.SkippedReason
-import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageCategory
+import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageScanResult
 import kotlin.test.Test
 import kotlin.test.assertEquals

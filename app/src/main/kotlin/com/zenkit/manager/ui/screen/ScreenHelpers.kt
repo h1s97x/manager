@@ -1,7 +1,7 @@
 package com.zenkit.manager.ui.screen
 
-import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageCategory
+import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.ui.theme.ManagerGlyph
 
 fun categoryGlyph(category: StorageCategory): ManagerGlyph = when (category) {

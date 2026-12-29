@@ -19,7 +19,6 @@ import com.zenkit.manager.domain.model.CleanupHistoryCodec
 import com.zenkit.manager.domain.model.CleanupHistoryStore
 import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.CleanupRecord
-import com.zenkit.manager.domain.model.MemoryStatus
 import com.zenkit.manager.domain.model.DeviceOverview
 import com.zenkit.manager.domain.model.DeviceStorageStatus
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
@@ -27,6 +26,7 @@ import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.InstalledAppInfo
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
+import com.zenkit.manager.domain.model.MemoryStatus
 import com.zenkit.manager.domain.model.ScanCacheStore
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageScanResult
@@ -107,11 +107,21 @@ class ManagerViewModelTest {
         override fun requiredMode(): StorageAccessMode = required
         override fun usesLegacyRuntimePermission(): Boolean = required == StorageAccessMode.LEGACY
         override fun hasUsageAccess(): Boolean = usage
-        override fun openAllFilesSettings() { opened += "all_files" }
-        override fun openUsageAccessSettings() { opened += "usage" }
-        override fun openAppDetails(packageName: String) { opened += "details:$packageName" }
-        override fun openNotificationSettings(packageName: String) { opened += "notifications:$packageName" }
-        override fun openUninstall(packageName: String) { opened += "uninstall:$packageName" }
+        override fun openAllFilesSettings() {
+            opened += "all_files"
+        }
+        override fun openUsageAccessSettings() {
+            opened += "usage"
+        }
+        override fun openAppDetails(packageName: String) {
+            opened += "details:$packageName"
+        }
+        override fun openNotificationSettings(packageName: String) {
+            opened += "notifications:$packageName"
+        }
+        override fun openUninstall(packageName: String) {
+            opened += "uninstall:$packageName"
+        }
     }
 
     private class FakeScanner(var result: StorageScanResult) : StorageScanner {

@@ -22,10 +22,39 @@ import kotlin.math.sin
 
 /** 手绘线性图标集合，避免引入额外图标库。 */
 enum class ManagerGlyph {
-    HOME, STORAGE, APPS, SETTINGS, CHEVRON_RIGHT, BACK, TRASH, REFRESH, SHIELD, CHECK,
-    WARNING, INFO, CLOCK, BATTERY, MEMORY, FOLDER, IMAGE, VIDEO, AUDIO, DOCUMENT,
-    PACKAGE, OTHER, CLEAN, MOON, SUN, EXTERNAL, LOCK, CLOSE, SORT, USAGE, DEVICE,
-    NOTIFICATION, SEARCH,
+    HOME,
+    STORAGE,
+    APPS,
+    SETTINGS,
+    CHEVRON_RIGHT,
+    BACK,
+    TRASH,
+    REFRESH,
+    SHIELD,
+    CHECK,
+    WARNING,
+    INFO,
+    CLOCK,
+    BATTERY,
+    MEMORY,
+    FOLDER,
+    IMAGE,
+    VIDEO,
+    AUDIO,
+    DOCUMENT,
+    PACKAGE,
+    OTHER,
+    CLEAN,
+    MOON,
+    SUN,
+    EXTERNAL,
+    LOCK,
+    CLOSE,
+    SORT,
+    USAGE,
+    DEVICE,
+    NOTIFICATION,
+    SEARCH,
 }
 
 @Composable
@@ -72,13 +101,21 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
     when (glyph) {
         ManagerGlyph.HOME -> {
             path {
-                moveTo(3f, 11.5f); lineTo(12f, 4f); lineTo(21f, 11.5f)
+                moveTo(3f, 11.5f)
+                lineTo(12f, 4f)
+                lineTo(21f, 11.5f)
             }
             path {
-                moveTo(5.5f, 10f); lineTo(5.5f, 20f); lineTo(18.5f, 20f); lineTo(18.5f, 10f)
+                moveTo(5.5f, 10f)
+                lineTo(5.5f, 20f)
+                lineTo(18.5f, 20f)
+                lineTo(18.5f, 10f)
             }
             path {
-                moveTo(10f, 20f); lineTo(10f, 14.5f); lineTo(14f, 14.5f); lineTo(14f, 20f)
+                moveTo(10f, 20f)
+                lineTo(10f, 14.5f)
+                lineTo(14f, 14.5f)
+                lineTo(14f, 20f)
             }
         }
         ManagerGlyph.STORAGE -> {
@@ -103,18 +140,28 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
             }
         }
         ManagerGlyph.CHEVRON_RIGHT -> path {
-            moveTo(9f, 5.5f); lineTo(15.5f, 12f); lineTo(9f, 18.5f)
+            moveTo(9f, 5.5f)
+            lineTo(15.5f, 12f)
+            lineTo(9f, 18.5f)
         }
         ManagerGlyph.BACK -> path {
-            moveTo(15f, 5.5f); lineTo(8.5f, 12f); lineTo(15f, 18.5f)
+            moveTo(15f, 5.5f)
+            lineTo(8.5f, 12f)
+            lineTo(15f, 18.5f)
         }
         ManagerGlyph.TRASH -> {
             line(4f, 7f, 20f, 7f)
             path {
-                moveTo(9f, 7f); lineTo(9.5f, 4f); lineTo(14.5f, 4f); lineTo(15f, 7f)
+                moveTo(9f, 7f)
+                lineTo(9.5f, 4f)
+                lineTo(14.5f, 4f)
+                lineTo(15f, 7f)
             }
             path {
-                moveTo(6f, 7f); lineTo(7f, 20f); lineTo(17f, 20f); lineTo(18f, 7f)
+                moveTo(6f, 7f)
+                lineTo(7f, 20f)
+                lineTo(17f, 20f)
+                lineTo(18f, 7f)
             }
             line(10f, 11f, 10.2f, 16.5f)
             line(14f, 11f, 13.8f, 16.5f)
@@ -134,21 +181,31 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
         }
         ManagerGlyph.SHIELD -> {
             path {
-                moveTo(12f, 3f); lineTo(19f, 5.8f); lineTo(19f, 12f)
+                moveTo(12f, 3f)
+                lineTo(19f, 5.8f)
+                lineTo(19f, 12f)
                 cubicTo(19f, 16.4f, 16f, 19.8f, 12f, 21.3f)
                 cubicTo(8f, 19.8f, 5f, 16.4f, 5f, 12f)
-                lineTo(5f, 5.8f); close()
+                lineTo(5f, 5.8f)
+                close()
             }
             path {
-                moveTo(8.6f, 12f); lineTo(11f, 14.5f); lineTo(15.5f, 9.5f)
+                moveTo(8.6f, 12f)
+                lineTo(11f, 14.5f)
+                lineTo(15.5f, 9.5f)
             }
         }
         ManagerGlyph.CHECK -> path {
-            moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7.5f)
+            moveTo(5f, 12.5f)
+            lineTo(10f, 17.5f)
+            lineTo(19f, 7.5f)
         }
         ManagerGlyph.WARNING -> {
             path {
-                moveTo(12f, 4f); lineTo(21f, 20f); lineTo(3f, 20f); close()
+                moveTo(12f, 4f)
+                lineTo(21f, 20f)
+                lineTo(3f, 20f)
+                close()
             }
             line(12f, 9.5f, 12f, 14f)
             circle(12f, 17f, 0.9f, fill = true)
@@ -161,67 +218,107 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
         ManagerGlyph.CLOCK -> {
             circle(12f, 12f, 8.6f)
             path {
-                moveTo(12f, 7f); lineTo(12f, 12.2f); lineTo(15.8f, 14.4f)
+                moveTo(12f, 7f)
+                lineTo(12f, 12.2f)
+                lineTo(15.8f, 14.4f)
             }
         }
         ManagerGlyph.BATTERY -> {
             rect(3f, 7.5f, 16f, 9f, 2.6f)
             line(21f, 10.5f, 21f, 13.5f)
             path {
-                moveTo(12.5f, 8.8f); lineTo(9.6f, 12.4f); lineTo(12f, 12.4f)
-                lineTo(10.6f, 15.4f); lineTo(14f, 11.7f); lineTo(11.7f, 11.7f); close()
+                moveTo(12.5f, 8.8f)
+                lineTo(9.6f, 12.4f)
+                lineTo(12f, 12.4f)
+                lineTo(10.6f, 15.4f)
+                lineTo(14f, 11.7f)
+                lineTo(11.7f, 11.7f)
+                close()
             }
         }
         ManagerGlyph.MEMORY -> {
             rect(7f, 7f, 10f, 10f, 2f)
             rect(10f, 10f, 4f, 4f, 1f)
-            line(10f, 3.5f, 10f, 7f); line(14f, 3.5f, 14f, 7f)
-            line(10f, 17f, 10f, 20.5f); line(14f, 17f, 14f, 20.5f)
-            line(3.5f, 10f, 7f, 10f); line(3.5f, 14f, 7f, 14f)
-            line(17f, 10f, 20.5f, 10f); line(17f, 14f, 20.5f, 14f)
+            line(10f, 3.5f, 10f, 7f)
+            line(14f, 3.5f, 14f, 7f)
+            line(10f, 17f, 10f, 20.5f)
+            line(14f, 17f, 14f, 20.5f)
+            line(3.5f, 10f, 7f, 10f)
+            line(3.5f, 14f, 7f, 14f)
+            line(17f, 10f, 20.5f, 10f)
+            line(17f, 14f, 20.5f, 14f)
         }
         ManagerGlyph.FOLDER -> path {
-            moveTo(3f, 7f); lineTo(9.5f, 7f); lineTo(11.5f, 9.3f); lineTo(21f, 9.3f)
-            lineTo(21f, 19.5f); lineTo(3f, 19.5f); close()
+            moveTo(3f, 7f)
+            lineTo(9.5f, 7f)
+            lineTo(11.5f, 9.3f)
+            lineTo(21f, 9.3f)
+            lineTo(21f, 19.5f)
+            lineTo(3f, 19.5f)
+            close()
         }
         ManagerGlyph.IMAGE -> {
             rect(3f, 4.5f, 18f, 15f, 3f)
             circle(8.5f, 9.5f, 1.6f)
             path {
-                moveTo(4.5f, 17.5f); lineTo(10f, 12f); lineTo(13.2f, 15.2f)
-                lineTo(16.2f, 12f); lineTo(20.5f, 16.5f)
+                moveTo(4.5f, 17.5f)
+                lineTo(10f, 12f)
+                lineTo(13.2f, 15.2f)
+                lineTo(16.2f, 12f)
+                lineTo(20.5f, 16.5f)
             }
         }
         ManagerGlyph.VIDEO -> {
             rect(3f, 6f, 12.5f, 12f, 3f)
             path {
-                moveTo(15.5f, 10.2f); lineTo(21f, 7f); lineTo(21f, 17f); lineTo(15.5f, 13.8f); close()
+                moveTo(15.5f, 10.2f)
+                lineTo(21f, 7f)
+                lineTo(21f, 17f)
+                lineTo(15.5f, 13.8f)
+                close()
             }
         }
         ManagerGlyph.AUDIO -> {
             path {
-                moveTo(9f, 17.5f); lineTo(9f, 6f); lineTo(18f, 4f); lineTo(18f, 15.5f)
+                moveTo(9f, 17.5f)
+                lineTo(9f, 6f)
+                lineTo(18f, 4f)
+                lineTo(18f, 15.5f)
             }
             circle(7f, 17.5f, 2.2f)
             circle(16f, 15.5f, 2.2f)
         }
         ManagerGlyph.DOCUMENT -> {
             path {
-                moveTo(6f, 3.5f); lineTo(14f, 3.5f); lineTo(19f, 8.5f); lineTo(19f, 20.5f); lineTo(6f, 20.5f); close()
+                moveTo(6f, 3.5f)
+                lineTo(14f, 3.5f)
+                lineTo(19f, 8.5f)
+                lineTo(19f, 20.5f)
+                lineTo(6f, 20.5f)
+                close()
             }
             path {
-                moveTo(14f, 3.5f); lineTo(14f, 8.5f); lineTo(19f, 8.5f)
+                moveTo(14f, 3.5f)
+                lineTo(14f, 8.5f)
+                lineTo(19f, 8.5f)
             }
             line(9f, 12.5f, 16f, 12.5f)
             line(9f, 16f, 14.5f, 16f)
         }
         ManagerGlyph.PACKAGE -> {
             path {
-                moveTo(4f, 8f); lineTo(12f, 4f); lineTo(20f, 8f); lineTo(20f, 16f)
-                lineTo(12f, 20f); lineTo(4f, 16f); close()
+                moveTo(4f, 8f)
+                lineTo(12f, 4f)
+                lineTo(20f, 8f)
+                lineTo(20f, 16f)
+                lineTo(12f, 20f)
+                lineTo(4f, 16f)
+                close()
             }
             path {
-                moveTo(4f, 8f); lineTo(12f, 12f); lineTo(20f, 8f)
+                moveTo(4f, 8f)
+                lineTo(12f, 12f)
+                lineTo(20f, 8f)
             }
             line(12f, 12f, 12f, 20f)
         }
@@ -232,8 +329,15 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
         }
         ManagerGlyph.CLEAN -> {
             path {
-                moveTo(11f, 3.5f); lineTo(13f, 9.2f); lineTo(18.7f, 11.2f); lineTo(13f, 13.2f)
-                lineTo(11f, 18.9f); lineTo(9f, 13.2f); lineTo(3.3f, 11.2f); lineTo(9f, 9.2f); close()
+                moveTo(11f, 3.5f)
+                lineTo(13f, 9.2f)
+                lineTo(18.7f, 11.2f)
+                lineTo(13f, 13.2f)
+                lineTo(11f, 18.9f)
+                lineTo(9f, 13.2f)
+                lineTo(3.3f, 11.2f)
+                lineTo(9f, 9.2f)
+                close()
             }
             line(18f, 4f, 18f, 8f)
             line(16f, 6f, 20f, 6f)
@@ -261,17 +365,24 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
         }
         ManagerGlyph.EXTERNAL -> {
             path {
-                moveTo(13.5f, 4f); lineTo(20f, 4f); lineTo(20f, 10.5f)
+                moveTo(13.5f, 4f)
+                lineTo(20f, 4f)
+                lineTo(20f, 10.5f)
             }
             line(20f, 4f, 11f, 13f)
             path {
-                moveTo(18f, 13.5f); lineTo(18f, 20f); lineTo(4f, 20f); lineTo(4f, 6f); lineTo(10.5f, 6f)
+                moveTo(18f, 13.5f)
+                lineTo(18f, 20f)
+                lineTo(4f, 20f)
+                lineTo(4f, 6f)
+                lineTo(10.5f, 6f)
             }
         }
         ManagerGlyph.LOCK -> {
             rect(5f, 10.5f, 14f, 9.5f, 2.6f)
             path {
-                moveTo(8f, 10.5f); lineTo(8f, 8f)
+                moveTo(8f, 10.5f)
+                lineTo(8f, 8f)
                 cubicTo(8f, 3.8f, 16f, 3.8f, 16f, 8f)
                 lineTo(16f, 10.5f)
             }
@@ -287,7 +398,9 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
             line(4f, 17f, 9f, 17f)
             line(18f, 6f, 18f, 18f)
             path {
-                moveTo(15f, 15f); lineTo(18f, 18f); lineTo(21f, 15f)
+                moveTo(15f, 15f)
+                lineTo(18f, 18f)
+                lineTo(21f, 15f)
             }
         }
         ManagerGlyph.USAGE -> {
@@ -301,7 +414,8 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
         }
         ManagerGlyph.NOTIFICATION -> {
             path {
-                moveTo(6f, 16.5f); lineTo(6.5f, 10.5f)
+                moveTo(6f, 16.5f)
+                lineTo(6.5f, 10.5f)
                 cubicTo(6.5f, 6.5f, 9f, 4.2f, 12f, 4.2f)
                 cubicTo(15f, 4.2f, 17.5f, 6.5f, 17.5f, 10.5f)
                 lineTo(18f, 16.5f)
@@ -309,7 +423,8 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
             line(4.5f, 16.5f, 19.5f, 16.5f)
             line(12f, 2.6f, 12f, 4.2f)
             path {
-                moveTo(10f, 19.2f); cubicTo(10.6f, 20.3f, 13.4f, 20.3f, 14f, 19.2f)
+                moveTo(10f, 19.2f)
+                cubicTo(10.6f, 20.3f, 13.4f, 20.3f, 14f, 19.2f)
             }
         }
         ManagerGlyph.SEARCH -> {

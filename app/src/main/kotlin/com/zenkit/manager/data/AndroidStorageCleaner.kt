@@ -1,10 +1,10 @@
 package com.zenkit.manager.data
 
 import android.content.Context
-import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CleanResult
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
+import com.zenkit.manager.domain.model.StorageRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File

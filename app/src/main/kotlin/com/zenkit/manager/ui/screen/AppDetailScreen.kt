@@ -50,12 +50,10 @@ import com.zenkit.manager.ui.components.StatusPill
 import com.zenkit.manager.ui.components.VerticalDivider
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
-import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.theme.ManagerShapes
 import com.zenkit.manager.ui.theme.ManagerTone
 import com.zenkit.manager.ui.theme.staggeredEntrance
 import com.zenkit.manager.ui.theme.successTone
-import com.zenkit.manager.ui.theme.warningTone
 
 @Composable
 fun AppDetailScreen(

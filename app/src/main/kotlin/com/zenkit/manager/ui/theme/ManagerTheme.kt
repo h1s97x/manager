@@ -136,25 +136,23 @@ data class ManagerTone(
 )
 
 /** 每种存储类别对应的图标底色与前景色。 */
-fun categoryTone(category: StorageCategory, palette: ManagerPalette): ManagerTone {
-    return if (palette.isDark) {
-        when (category) {
-            StorageCategory.IMAGES -> ManagerTone(Color(0xFF3E2F14), Color(0xFFF2C068))
-            StorageCategory.VIDEOS -> ManagerTone(Color(0xFF2B2547), Color(0xFFB4A4FF))
-            StorageCategory.AUDIOS -> ManagerTone(Color(0xFF3F2430), Color(0xFFFF8FB4))
-            StorageCategory.DOCUMENTS -> ManagerTone(Color(0xFF1D3049), Color(0xFF7DB9FF))
-            StorageCategory.PACKAGES -> ManagerTone(Color(0xFF163C38), Color(0xFF5ED5C9))
-            StorageCategory.OTHER -> ManagerTone(Color(0xFF2D3129), Color(0xFFA9AE9F))
-        }
-    } else {
-        when (category) {
-            StorageCategory.IMAGES -> ManagerTone(Color(0xFFFDEBCB), Color(0xFF965B00))
-            StorageCategory.VIDEOS -> ManagerTone(Color(0xFFE7E1FB), Color(0xFF5B3FC4))
-            StorageCategory.AUDIOS -> ManagerTone(Color(0xFFFCE0EC), Color(0xFFAD3A6B))
-            StorageCategory.DOCUMENTS -> ManagerTone(Color(0xFFDCEAFB), Color(0xFF1E5FA8))
-            StorageCategory.PACKAGES -> ManagerTone(Color(0xFFD5F1EC), Color(0xFF0F766E))
-            StorageCategory.OTHER -> ManagerTone(Color(0xFFE9EBE3), Color(0xFF5A6053))
-        }
+fun categoryTone(category: StorageCategory, palette: ManagerPalette): ManagerTone = if (palette.isDark) {
+    when (category) {
+        StorageCategory.IMAGES -> ManagerTone(Color(0xFF3E2F14), Color(0xFFF2C068))
+        StorageCategory.VIDEOS -> ManagerTone(Color(0xFF2B2547), Color(0xFFB4A4FF))
+        StorageCategory.AUDIOS -> ManagerTone(Color(0xFF3F2430), Color(0xFFFF8FB4))
+        StorageCategory.DOCUMENTS -> ManagerTone(Color(0xFF1D3049), Color(0xFF7DB9FF))
+        StorageCategory.PACKAGES -> ManagerTone(Color(0xFF163C38), Color(0xFF5ED5C9))
+        StorageCategory.OTHER -> ManagerTone(Color(0xFF2D3129), Color(0xFFA9AE9F))
+    }
+} else {
+    when (category) {
+        StorageCategory.IMAGES -> ManagerTone(Color(0xFFFDEBCB), Color(0xFF965B00))
+        StorageCategory.VIDEOS -> ManagerTone(Color(0xFFE7E1FB), Color(0xFF5B3FC4))
+        StorageCategory.AUDIOS -> ManagerTone(Color(0xFFFCE0EC), Color(0xFFAD3A6B))
+        StorageCategory.DOCUMENTS -> ManagerTone(Color(0xFFDCEAFB), Color(0xFF1E5FA8))
+        StorageCategory.PACKAGES -> ManagerTone(Color(0xFFD5F1EC), Color(0xFF0F766E))
+        StorageCategory.OTHER -> ManagerTone(Color(0xFFE9EBE3), Color(0xFF5A6053))
     }
 }
 

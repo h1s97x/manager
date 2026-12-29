@@ -1,12 +1,12 @@
 package com.zenkit.manager.data
 
+import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.AppLoadResult
+import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CleanResult
 import com.zenkit.manager.domain.model.DeviceOverview
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
-import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.StorageScanResult
-import com.zenkit.manager.domain.StorageAccessMode
 
 /** 数据层对外契约，便于 ViewModel 单测注入内存实现。 */
 interface StorageScanner {

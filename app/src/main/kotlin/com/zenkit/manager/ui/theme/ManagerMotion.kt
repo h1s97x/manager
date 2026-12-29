@@ -156,11 +156,15 @@ fun tabSwitchTransition(): ContentTransform =
 
 /** 详情页推入：从右侧四分之一屏滑入并淡入，退出时向左轻移并淡出。 */
 fun detailPushTransition(): ContentTransform =
-    (slideInHorizontally(animationSpec = tween(ManagerMotion.SCREEN_MS, easing = ManagerMotion.EnterEasing)) { it / 4 } +
-        fadeIn(ManagerMotion.fadeInSpec)) togetherWith
-        (androidx.compose.animation.slideOutHorizontally(
-            animationSpec = tween(ManagerMotion.PAGE_MS - 40, easing = ManagerMotion.ExitEasing),
-        ) { -it / 5 } + fadeOut(tween(140, easing = ManagerMotion.ExitEasing)))
+    (
+        slideInHorizontally(animationSpec = tween(ManagerMotion.SCREEN_MS, easing = ManagerMotion.EnterEasing)) { it / 4 } +
+            fadeIn(ManagerMotion.fadeInSpec)
+        ) togetherWith
+        (
+            androidx.compose.animation.slideOutHorizontally(
+                animationSpec = tween(ManagerMotion.PAGE_MS - 40, easing = ManagerMotion.ExitEasing),
+            ) { -it / 5 } + fadeOut(tween(140, easing = ManagerMotion.ExitEasing))
+            )
 
 /** 数字 / 进度变化时的平滑过渡规格。 */
 val ContentSpringSpec get() = ManagerMotion.ContentSpring

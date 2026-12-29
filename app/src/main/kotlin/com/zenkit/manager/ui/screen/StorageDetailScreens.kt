@@ -78,7 +78,7 @@ fun CategoryDetailScreen(
     ) {
         ManagerTopBar(
             title = category.label,
-            subtitle = "${fileCount} 个文件 · ${Formatters.formatBytes(totalBytes)}",
+            subtitle = "$fileCount 个文件 · ${Formatters.formatBytes(totalBytes)}",
             onBack = viewModel::closeRoute,
         )
         Column(

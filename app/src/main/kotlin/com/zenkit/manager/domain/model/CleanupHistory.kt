@@ -36,14 +36,16 @@ object CleanupHistoryCodec {
 
     fun encode(records: List<CleanupRecord>): String {
         if (records.isEmpty()) return VERSION
-        return (listOf(VERSION) + records.take(MAX_RECORDS).map { record ->
-            listOf(
-                record.kind.name,
-                record.timestampMillis.toString(),
-                record.removedItems.toString(),
-                record.freedBytes.toString(),
-            ).joinToString(FIELD_SEPARATOR)
-        }).joinToString("\n")
+        return (
+            listOf(VERSION) + records.take(MAX_RECORDS).map { record ->
+                listOf(
+                    record.kind.name,
+                    record.timestampMillis.toString(),
+                    record.removedItems.toString(),
+                    record.freedBytes.toString(),
+                ).joinToString(FIELD_SEPARATOR)
+            }
+            ).joinToString("\n")
     }
 
     fun decode(raw: String?): List<CleanupRecord> {

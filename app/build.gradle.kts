@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kover)
+    alias(libs.plugins.ktlint)
 }
 
 android {
@@ -33,4 +35,3 @@ dependencies {
 
     testImplementation(kotlin("test-junit"))
 }
-
