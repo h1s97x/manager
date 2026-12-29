@@ -140,8 +140,9 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                         continue
                     }
                     if (canonical != rootCanonical && !canonical.startsWith(rootPrefix)) continue
-                    if (!visitedCanonical.add(canonical)) continue
+                    // 先跳过符号链接再加入已访问集合，避免链接先被遍历时占了真实目录的规范路径导致漏扫。
                     if (isSymbolicLink(entry)) continue
+                    if (!visitedCanonical.add(canonical)) continue
 
                     val childEntries = try {
                         entry.listFiles()
@@ -181,12 +182,12 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                         )
                     }
                 } else if (entry.isFile) {
+                    if (isSymbolicLink(entry)) continue
                     if (totalFiles >= StorageRules.MAX_SCANNED_FILES) {
                         truncated = true
                         limitReached = true
                         return
                     }
-                    if (isSymbolicLink(entry)) continue
                     val length = entry.length().coerceAtLeast(0L)
                     val name = entry.name
                     val category = StorageRules.classify(name)
