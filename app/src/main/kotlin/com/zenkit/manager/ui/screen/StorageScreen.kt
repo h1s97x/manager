@@ -33,6 +33,7 @@ import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
+import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.StorageCategory
@@ -149,13 +150,13 @@ fun StorageScreen(
                     CacheCleanupSection(
                         result = result,
                         busy = state.cleaning || state.scan.scanning,
-                        cleaning = state.cleaning,
+                        cleaning = state.cleaningKind == CleanupKind.CACHE,
                         onClean = { viewModel.cleanCache() },
                     )
                     EmptyDirsSection(
                         result = result,
                         busy = state.cleaning || state.scan.scanning,
-                        cleaning = state.cleaning,
+                        cleaning = state.cleaningKind == CleanupKind.EMPTY_DIRS,
                         onClean = { viewModel.cleanEmptyDirs() },
                     )
                     InlineNotice(

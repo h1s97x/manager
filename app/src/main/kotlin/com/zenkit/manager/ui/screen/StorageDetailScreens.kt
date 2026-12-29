@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.domain.Formatters
+import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageRules
@@ -358,7 +359,7 @@ fun FileDetailScreen(
         ConfirmDialog(
             title = "确认删除文件？",
             message = "将永久删除「${record.name}」（${Formatters.formatBytes(record.sizeBytes)}），删除后无法恢复。",
-            confirmText = if (state.cleaning) "正在删除…" else "确认删除",
+            confirmText = if (state.cleaningKind == CleanupKind.FILE_DELETE) "正在删除…" else "确认删除",
             onConfirm = {
                 if (!state.cleaning && !state.scan.scanning) {
                     showConfirm = false

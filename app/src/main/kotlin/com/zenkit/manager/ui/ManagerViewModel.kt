@@ -314,10 +314,10 @@ class ManagerViewModel(
         val current = _state.value
         if (current.cleaning || current.scan.scanning) return
         val scanResult = current.scan.result ?: return
-        _state.update { it.copy(cleaning = true) }
+        _state.update { it.copy(cleaningKind = CleanupKind.FILE_DELETE) }
         scope.launch {
             val result = runCatching { storageCleaner.deleteFile(scanResult.rootPath, record.path) }
-            _state.update { it.copy(cleaning = false) }
+            _state.update { it.copy(cleaningKind = null) }
             result.onSuccess { outcome ->
                 if (outcome.removedItems > 0) {
                     val route = _state.value.route
@@ -342,10 +342,10 @@ class ManagerViewModel(
         val result = current.scan.result ?: return
         val targets = suggestions ?: result.cacheDirs
         if (targets.isEmpty()) return
-        _state.update { it.copy(cleaning = true) }
+        _state.update { it.copy(cleaningKind = CleanupKind.CACHE) }
         scope.launch {
             val outcome = runCatching { storageCleaner.cleanCache(result.rootPath, targets) }
-            _state.update { it.copy(cleaning = false) }
+            _state.update { it.copy(cleaningKind = null) }
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
                     showMessage("清理失败：${cleaned.failures.first()}", isError = true)
@@ -367,10 +367,10 @@ class ManagerViewModel(
         val result = current.scan.result ?: return
         val targets = dirs ?: result.emptyDirs
         if (targets.isEmpty()) return
-        _state.update { it.copy(cleaning = true) }
+        _state.update { it.copy(cleaningKind = CleanupKind.EMPTY_DIRS) }
         scope.launch {
             val outcome = runCatching { storageCleaner.cleanEmptyDirs(result.rootPath, targets) }
-            _state.update { it.copy(cleaning = false) }
+            _state.update { it.copy(cleaningKind = null) }
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
                     showMessage("清理失败：${cleaned.failures.first()}", isError = true)

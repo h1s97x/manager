@@ -5,6 +5,7 @@ import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppSort
 import com.zenkit.manager.domain.model.AppSorter
 import com.zenkit.manager.domain.model.CleanupHistoryCodec
+import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.CleanupStats
 import com.zenkit.manager.domain.model.DeviceOverview
@@ -74,9 +75,10 @@ data class ManagerUiState(
     val overview: OverviewState = OverviewState(),
     val scan: ScanState = ScanState(),
     val apps: AppsState = AppsState(),
-    val cleaning: Boolean = false,
+    val cleaningKind: CleanupKind? = null,
     val cleanupHistory: List<CleanupRecord> = emptyList(),
     val message: UiMessage? = null,
 ) {
+    val cleaning: Boolean get() = cleaningKind != null
     val cleanupStats: CleanupStats get() = CleanupHistoryCodec.stats(cleanupHistory)
 }

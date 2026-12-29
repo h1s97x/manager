@@ -129,6 +129,7 @@ class ManagerViewModelTest {
         var cacheCalls = 0
         var emptyCalls = 0
         var cacheGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        var emptyGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         override suspend fun deleteFile(rootPath: String, path: String): CleanResult {
             failure?.let { throw it }
             deleted += path
@@ -143,6 +144,7 @@ class ManagerViewModelTest {
         override suspend fun cleanEmptyDirs(rootPath: String, dirs: List<EmptyDirSuggestion>): CleanResult {
             failure?.let { throw it }
             emptyCalls += 1
+            emptyGate?.await()
             return emptyResult
         }
     }
@@ -926,6 +928,7 @@ class ManagerViewModelTest {
         f.cleaner.cacheGate = gate
         f.viewModel.cleanCache()
         assertTrue(f.viewModel.state.value.cleaning)
+        assertEquals(CleanupKind.CACHE, f.viewModel.state.value.cleaningKind)
         assertEquals(1, f.cleaner.cacheCalls)
 
         f.viewModel.startScan()
@@ -934,10 +937,31 @@ class ManagerViewModelTest {
 
         gate.complete(Unit)
         assertFalse(f.viewModel.state.value.cleaning)
+        assertNull(f.viewModel.state.value.cleaningKind)
         // 清理成功后自动重扫一次
         assertEquals(2, f.scanner.calls)
         f.viewModel.startScan()
         assertEquals(3, f.scanner.calls)
+    }
+
+    @Test
+    fun cleaningKindDistinguishesEmptyDirCleanupFromCacheCleanup() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.cleaner.emptyGate = gate
+        f.viewModel.cleanEmptyDirs()
+        assertTrue(f.viewModel.state.value.cleaning)
+        assertEquals(CleanupKind.EMPTY_DIRS, f.viewModel.state.value.cleaningKind)
+        assertEquals(1, f.cleaner.emptyCalls)
+
+        // 空文件夹清理进行中也应忽略缓存清理等并发操作
+        f.viewModel.cleanCache()
+        assertEquals(0, f.cleaner.cacheCalls)
+
+        gate.complete(Unit)
+        assertFalse(f.viewModel.state.value.cleaning)
+        assertNull(f.viewModel.state.value.cleaningKind)
     }
 
     @Test
