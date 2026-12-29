@@ -44,6 +44,8 @@ The format is based on Keep a Changelog.
 
 - 修复存储与内存占比百分比因浮点误差被截断少 1 的问题：`Formatters.percent` 与存储 / 内存 `usedPercent` 改为先乘 100 再相除并四舍五入（如 29/100 不再显示为 28%），同步补充 29% / 57% / 三分之一等回归用例。
 
+- 权限引导页的传统存储权限拒绝提示改为可保存状态（`rememberSaveable`），旋转屏幕等配置变更后不再丢失「前往应用详情手动授权」提示与按钮。
+
 ### 说明
 
 - 验证状态：`:app:testDebugUnitTest` 全部 153 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,263,152 字节）；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
