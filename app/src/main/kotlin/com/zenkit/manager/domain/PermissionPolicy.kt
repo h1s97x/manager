@@ -20,6 +20,14 @@ object PermissionPolicy {
     fun usesLegacyRuntimePermission(apiLevel: Int): Boolean =
         apiLevel < ALL_FILES_MIN_API
 
+    /**
+     * 传统存储权限路径（Android 8–10）需要同时具备读取与写入权限：
+     * Android 10 及以下删除共享存储中的文件依赖 WRITE_EXTERNAL_STORAGE；
+     * API 30 起不再使用该路径，只以读取结果作为判断。
+     */
+    fun hasLegacyGrant(apiLevel: Int, readGranted: Boolean, writeGranted: Boolean): Boolean =
+        readGranted && (apiLevel >= ALL_FILES_MIN_API || writeGranted)
+
     fun isGranted(apiLevel: Int, allFilesGranted: Boolean, legacyGranted: Boolean): Boolean =
         when (requiredModeForApi(apiLevel)) {
             StorageAccessMode.ALL_FILES -> allFilesGranted

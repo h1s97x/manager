@@ -48,6 +48,19 @@ class PermissionPolicyTest {
         assertEquals(StorageAccessMode.NONE, PermissionPolicy.currentMode(36, false, false))
         assertEquals(StorageAccessMode.LEGACY, PermissionPolicy.currentMode(26, true, true))
     }
+
+    @Test
+    fun legacyGrantRequiresWritableStorageBeforeAndroid11() {
+        assertTrue(PermissionPolicy.hasLegacyGrant(26, readGranted = true, writeGranted = true))
+        assertTrue(PermissionPolicy.hasLegacyGrant(29, readGranted = true, writeGranted = true))
+        assertFalse(PermissionPolicy.hasLegacyGrant(26, readGranted = true, writeGranted = false))
+        assertFalse(PermissionPolicy.hasLegacyGrant(29, readGranted = true, writeGranted = false))
+        assertFalse(PermissionPolicy.hasLegacyGrant(28, readGranted = false, writeGranted = true))
+        assertFalse(PermissionPolicy.hasLegacyGrant(29, readGranted = false, writeGranted = false))
+        // API 30+ 不再走传统路径，WRITE 权限已不声明
+        assertTrue(PermissionPolicy.hasLegacyGrant(30, readGranted = true, writeGranted = false))
+        assertFalse(PermissionPolicy.hasLegacyGrant(30, readGranted = false, writeGranted = true))
+    }
 }
 
 class SettingsCodecTest {

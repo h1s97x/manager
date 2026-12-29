@@ -1,7 +1,6 @@
 package com.zenkit.manager.ui.screen
 
 import android.Manifest
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -53,14 +52,11 @@ fun PermissionScreen(
     val accentTone = ManagerTone(palette.accentSoft, palette.onAccentSoft)
     val needsAllFiles = state.requiredMode == StorageAccessMode.ALL_FILES
     val legacyPermissions = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        } else {
-            arrayOf(
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-                Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            )
-        }
+        // 传统路径（Android 8–10）删除共享存储文件需要写入权限，与读取一并申请。
+        arrayOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+        )
     }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),

@@ -23,9 +23,15 @@ class StorageAccess(private val context: Context) : StorageAccessController {
         } else {
             false
         }
-        val legacy = context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
+        val legacyRead = context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-        return PermissionPolicy.currentMode(api, allFilesGranted = allFiles, legacyGranted = legacy)
+        val legacyWrite = context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        return PermissionPolicy.currentMode(
+            api,
+            allFilesGranted = allFiles,
+            legacyGranted = PermissionPolicy.hasLegacyGrant(api, legacyRead, legacyWrite),
+        )
     }
 
     override fun requiredMode(): StorageAccessMode =
