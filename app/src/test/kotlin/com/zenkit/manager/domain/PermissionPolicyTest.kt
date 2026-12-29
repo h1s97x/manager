@@ -154,6 +154,19 @@ class DeviceModelsTest {
     }
 
     @Test
+    fun usedPercentRoundsInsteadOfTruncatingFloatingPointErrors() {
+        val storage = DeviceStorageStatus(totalBytes = 100, availableBytes = 71)
+        assertEquals(29, storage.usedBytes)
+        assertEquals(29, storage.usedPercent)
+        val memory = MemoryStatus(totalBytes = 100, availableBytes = 71)
+        assertEquals(29, memory.usedPercent)
+        val thirds = DeviceStorageStatus(totalBytes = 300, availableBytes = 200)
+        assertEquals(33, thirds.usedPercent)
+        val twoThirds = MemoryStatus(totalBytes = 300, availableBytes = 100)
+        assertEquals(67, twoThirds.usedPercent)
+    }
+
+    @Test
     fun storageAndMemoryClampWhenAvailableExceedsTotal() {
         val memory = MemoryStatus(totalBytes = 500, availableBytes = 900)
         assertEquals(0, memory.usedBytes)

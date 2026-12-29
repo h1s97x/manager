@@ -1,5 +1,7 @@
 package com.zenkit.manager.domain.model
 
+import kotlin.math.roundToInt
+
 data class DeviceStorageStatus(
     val totalBytes: Long,
     val availableBytes: Long,
@@ -7,7 +9,12 @@ data class DeviceStorageStatus(
     val usedBytes: Long get() = (totalBytes - availableBytes).coerceAtLeast(0L)
     val usedRatio: Float
         get() = if (totalBytes <= 0L) 0f else (usedBytes.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0).toFloat()
-    val usedPercent: Int get() = (usedRatio * 100f).toInt().coerceIn(0, 100)
+    val usedPercent: Int
+        get() = if (totalBytes <= 0L) {
+            0
+        } else {
+            (usedBytes.toDouble() * 100.0 / totalBytes.toDouble()).roundToInt().coerceIn(0, 100)
+        }
 }
 
 data class MemoryStatus(
@@ -17,7 +24,12 @@ data class MemoryStatus(
     val usedBytes: Long get() = (totalBytes - availableBytes).coerceAtLeast(0L)
     val usedRatio: Float
         get() = if (totalBytes <= 0L) 0f else (usedBytes.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0).toFloat()
-    val usedPercent: Int get() = (usedRatio * 100f).toInt().coerceIn(0, 100)
+    val usedPercent: Int
+        get() = if (totalBytes <= 0L) {
+            0
+        } else {
+            (usedBytes.toDouble() * 100.0 / totalBytes.toDouble()).roundToInt().coerceIn(0, 100)
+        }
 }
 
 enum class BatteryState(val label: String) {

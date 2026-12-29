@@ -1,6 +1,7 @@
 package com.zenkit.manager.domain
 
 import java.time.Instant
+import kotlin.math.roundToInt
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -41,8 +42,9 @@ object Formatters {
 
     fun percent(part: Long, total: Long): Int {
         if (total <= 0L || part <= 0L) return 0
-        val ratio = part.toDouble() / total.toDouble() * 100.0
-        return ratio.coerceIn(0.0, 100.0).toInt()
+        // 先乘 100 再相除并四舍五入，避免 29/100 这类浮点误差被截断成 28%。
+        val ratio = part.toDouble() * 100.0 / total.toDouble()
+        return ratio.roundToInt().coerceIn(0, 100)
     }
 
     fun ratio(part: Long, total: Long): Float {

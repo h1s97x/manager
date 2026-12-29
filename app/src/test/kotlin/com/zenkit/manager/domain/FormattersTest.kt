@@ -81,6 +81,19 @@ class FormattersTest {
     }
 
     @Test
+    fun percentRoundsInsteadOfTruncatingFloatingPointErrors() {
+        // 29.0 / 100.0 * 100.0 在二进制浮点下为 28.999999999999996，直接截断会少 1。
+        assertEquals(29, Formatters.percent(29, 100))
+        assertEquals(57, Formatters.percent(57, 100))
+        assertEquals(58, Formatters.percent(58, 100))
+        assertEquals(33, Formatters.percent(1, 3))
+        assertEquals(67, Formatters.percent(2, 3))
+        assertEquals(0, Formatters.percent(1, 1000))
+        assertEquals(100, Formatters.percent(999, 1000))
+        assertEquals(50, Formatters.percent(50, 100))
+    }
+
+    @Test
     fun formatsLargeCountsInChineseTenThousands() {
         assertEquals("999", Formatters.formatCount(999))
         assertEquals("1.0 万", Formatters.formatCount(10_000))
