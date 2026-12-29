@@ -141,7 +141,14 @@ class ManagerViewModelTest {
 
     private class FakeApps(var result: AppLoadResult) : AppRepository {
         var failure: Throwable? = null
+        var calls = 0
+        val gates = ArrayDeque<kotlinx.coroutines.CompletableDeferred<Unit>?>()
+        val results = ArrayDeque<AppLoadResult>()
         override suspend fun loadApps(): AppLoadResult {
+            calls += 1
+            val gate = if (gates.isNotEmpty()) gates.removeFirst() else null
+            val result = if (results.isNotEmpty()) results.removeFirst() else this.result
+            gate?.await()
             failure?.let { throw it }
             return result
         }
@@ -853,5 +860,29 @@ class ManagerViewModelTest {
         assertEquals(2, f.scanner.calls)
         f.viewModel.startScan()
         assertEquals(3, f.scanner.calls)
+    }
+
+    @Test
+    fun staleAppsRefreshDoesNotOverwriteNewerResult() {
+        val f = fixture()
+        val oldResult = AppLoadResult(apps = listOf(app("com.old", "Old", 100L)), exactSizes = true)
+        val newResult = AppLoadResult(
+            apps = listOf(app("com.new", "New", 200L), app("com.new2", "New2", 300L)),
+            exactSizes = true,
+        )
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.apps.gates.addLast(gate)
+        f.apps.results.addLast(oldResult)
+        f.apps.results.addLast(newResult)
+
+        f.viewModel.refreshApps()
+        assertTrue(f.viewModel.state.value.apps.loading)
+        f.viewModel.refreshApps()
+        assertFalse(f.viewModel.state.value.apps.loading)
+        assertEquals(listOf("com.new", "com.new2"), f.viewModel.state.value.apps.apps.map { it.packageName })
+
+        gate.complete(Unit)
+        assertEquals(listOf("com.new", "com.new2"), f.viewModel.state.value.apps.apps.map { it.packageName })
+        assertFalse(f.viewModel.state.value.apps.loading)
     }
 }

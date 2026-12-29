@@ -59,6 +59,7 @@ class ManagerViewModel(
     val state: StateFlow<ManagerUiState> = _state.asStateFlow()
 
     private var messageSeq = 0L
+    private var appsRequestSeq = 0L
 
     init {
         loadSettings()
@@ -229,9 +230,12 @@ class ManagerViewModel(
     }
 
     fun refreshApps() {
+        val requestId = ++appsRequestSeq
         _state.update { it.copy(apps = it.apps.copy(loading = true, error = null)) }
         scope.launch {
             val result = runCatching { appRepository.loadApps() }
+            // 多次刷新并发时只采纳最后一次请求的结果，避免旧结果覆盖新列表。
+            if (requestId != appsRequestSeq) return@launch
             result.onSuccess { loaded ->
                 _state.update { current ->
                     val overview = current.overview.overview?.copy(
