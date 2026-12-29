@@ -50,7 +50,7 @@ fun AppDetailScreen(
     viewModel: ManagerViewModel,
     packageName: String,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val app = state.apps.apps.firstOrNull { it.packageName == packageName }
     var showUninstallConfirm by remember { mutableStateOf(false) }
 
@@ -165,12 +165,12 @@ fun AppDetailScreen(
                             onClick = { showUninstallConfirm = true },
                             modifier = Modifier.fillMaxWidth(),
                             glyph = ManagerGlyph.TRASH,
-                            tint = extra.danger,
+                            tint = palette.danger,
                         )
                         Text(
                             text = "卸载前会再次确认，并由系统卸载确认框完成操作。",
                             style = MaterialTheme.typography.bodySmall,
-                            color = extra.secondaryText,
+                            color = palette.muted,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -178,7 +178,7 @@ fun AppDetailScreen(
                         InlineNotice(
                             text = "系统应用无法直接卸载，可在系统应用详情中停用或管理。",
                             glyph = ManagerGlyph.LOCK,
-                            tint = extra.warning,
+                            tint = palette.warning,
                         )
                     }
                 }
@@ -207,7 +207,7 @@ private fun AppHeroCard(
     app: InstalledAppInfo,
     modifier: Modifier = Modifier,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     ManagerCard(modifier = modifier) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -227,7 +227,7 @@ private fun AppHeroCard(
             Text(
                 text = app.packageName,
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -255,7 +255,7 @@ private fun AppHeroCard(
                     "仅安装包体积估算（未包含数据与缓存）"
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
                 textAlign = TextAlign.Center,
             )
         }
@@ -264,11 +264,11 @@ private fun AppHeroCard(
 
 @Composable
 private fun HeroTag(text: String) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(extra.chipBackground)
+            .background(palette.surfaceAlt)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(
@@ -286,7 +286,7 @@ private fun AppInfoRow(
     value: String,
     emphasize: Boolean = false,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -296,7 +296,7 @@ private fun AppInfoRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = extra.secondaryText,
+            color = palette.muted,
             modifier = Modifier.width(84.dp),
         )
         Text(

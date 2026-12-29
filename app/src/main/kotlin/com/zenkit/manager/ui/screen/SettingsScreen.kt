@@ -39,7 +39,7 @@ fun SettingsScreen(
     state: ManagerUiState,
     viewModel: ManagerViewModel,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -76,7 +76,7 @@ fun SettingsScreen(
                                 Text(
                                     text = "当前：${state.settings.themeMode.label}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = extra.secondaryText,
+                                    color = palette.muted,
                                 )
                             }
                         }
@@ -98,7 +98,7 @@ fun SettingsScreen(
                         Text(
                             text = "选择「跟随系统」时，会随系统的深浅色模式自动切换。",
                             style = MaterialTheme.typography.bodySmall,
-                            color = extra.secondaryText,
+                            color = palette.muted,
                         )
                     }
                 }
@@ -119,7 +119,7 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBadge(
                                 glyph = ManagerGlyph.SHIELD,
-                                tint = if (state.accessMode == StorageAccessMode.NONE) extra.warning else extra.success,
+                                tint = if (state.accessMode == StorageAccessMode.NONE) palette.warning else palette.success,
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -136,13 +136,13 @@ fun SettingsScreen(
                                         "已授权 · ${state.accessMode.label}"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = extra.secondaryText,
+                                    color = palette.muted,
                                 )
                             }
                             ManagerIcon(
                                 glyph = ManagerGlyph.CHEVRON_RIGHT,
                                 size = 20.dp,
-                                tint = extra.secondaryText,
+                                tint = palette.muted,
                             )
                         }
                     }
@@ -151,7 +151,7 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBadge(
                                 glyph = ManagerGlyph.USAGE,
-                                tint = if (state.hasUsageAccess) extra.success else MaterialTheme.colorScheme.primary,
+                                tint = if (state.hasUsageAccess) palette.success else MaterialTheme.colorScheme.primary,
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -168,13 +168,13 @@ fun SettingsScreen(
                                         "未授权 · 当前按安装包体积估算，点击前往授权"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = extra.secondaryText,
+                                    color = palette.muted,
                                 )
                             }
                             ManagerIcon(
                                 glyph = ManagerGlyph.CHEVRON_RIGHT,
                                 size = 20.dp,
-                                tint = extra.secondaryText,
+                                tint = palette.muted,
                             )
                         }
                     }
@@ -188,7 +188,7 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBadge(
                                 glyph = ManagerGlyph.LOCK,
-                                tint = extra.success,
+                                tint = palette.success,
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
@@ -201,7 +201,7 @@ fun SettingsScreen(
                                 Text(
                                     text = "数据只留在你的设备上",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = extra.secondaryText,
+                                    color = palette.muted,
                                 )
                             }
                         }
@@ -232,13 +232,13 @@ fun SettingsScreen(
                             Text(
                                 text = "版本 ${BuildConfig.VERSION_NAME} · Apache-2.0 许可",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = extra.secondaryText,
+                                color = palette.muted,
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "要求 Android 8.0+（API 26+）",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = extra.secondaryText,
+                                color = palette.muted,
                             )
                         }
                     }

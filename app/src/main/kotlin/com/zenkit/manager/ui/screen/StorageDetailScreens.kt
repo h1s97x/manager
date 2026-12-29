@@ -55,9 +55,9 @@ fun CategoryDetailScreen(
     viewModel: ManagerViewModel,
     category: StorageCategory,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val result = state.scan.result
-    val color = extra.categoryColor(category)
+    val color = palette.categoryColor(category)
     val summary = result?.categories?.firstOrNull { it.category == category }
     val totalBytes = summary?.sizeBytes ?: 0L
     val fileCount = summary?.fileCount ?: 0
@@ -119,7 +119,7 @@ fun CategoryDetailScreen(
                     InlineNotice(
                         text = "扫描结果已截断，当前列表可能不完整。",
                         glyph = ManagerGlyph.WARNING,
-                        tint = extra.warning,
+                        tint = palette.warning,
                     )
                 }
                 val files = result.filesIn(category)
@@ -165,8 +165,8 @@ private fun CompactFileRow(
     rootPath: String,
     onClick: () -> Unit,
 ) {
-    val extra = LocalManagerColors.current
-    val color = extra.categoryColor(record.category)
+    val palette = LocalManagerColors.current
+    val color = palette.categoryColor(record.category)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -194,7 +194,7 @@ private fun CompactFileRow(
             Text(
                 text = "${Formatters.formatDate(record.lastModified)} · ${relativeDisplayPath(rootPath, record.path).substringBeforeLast('/', "/").ifEmpty { "/" }}",
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -209,7 +209,7 @@ private fun CompactFileRow(
         ManagerIcon(
             glyph = ManagerGlyph.CHEVRON_RIGHT,
             size = 16.dp,
-            tint = extra.secondaryText,
+            tint = palette.muted,
         )
     }
 }
@@ -220,9 +220,9 @@ fun FileDetailScreen(
     viewModel: ManagerViewModel,
     record: FileRecord,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val result = state.scan.result
-    val color = extra.categoryColor(record.category)
+    val color = palette.categoryColor(record.category)
     var showConfirm by remember { mutableStateOf(false) }
     val relative = result?.let { relativeDisplayPath(it.rootPath, record.path) } ?: record.path
     val directory = relative.substringBeforeLast('/', missingDelimiterValue = "/").ifEmpty { "/" }
@@ -278,7 +278,7 @@ fun FileDetailScreen(
                     Text(
                         text = "${record.category.label}文件",
                         style = MaterialTheme.typography.labelMedium,
-                        color = extra.secondaryText,
+                        color = palette.muted,
                     )
                 }
             }
@@ -300,7 +300,7 @@ fun FileDetailScreen(
                     Text(
                         text = "完整路径",
                         style = MaterialTheme.typography.labelLarge,
-                        color = extra.secondaryText,
+                        color = palette.muted,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -318,13 +318,13 @@ fun FileDetailScreen(
                     enabled = !state.cleaning,
                     modifier = Modifier.fillMaxWidth(),
                     glyph = ManagerGlyph.TRASH,
-                    tint = extra.danger,
+                    tint = palette.danger,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "删除前会再次确认，删除后文件无法恢复。",
                     style = MaterialTheme.typography.bodySmall,
-                    color = extra.secondaryText,
+                    color = palette.muted,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -352,7 +352,7 @@ fun FileDetailScreen(
 
 @Composable
 private fun DetailRow(label: String, value: String) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -362,7 +362,7 @@ private fun DetailRow(label: String, value: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = extra.secondaryText,
+            color = palette.muted,
             modifier = Modifier.width(76.dp),
         )
         Text(

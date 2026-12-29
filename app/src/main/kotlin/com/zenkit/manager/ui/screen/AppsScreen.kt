@@ -51,7 +51,7 @@ fun AppsScreen(
     state: ManagerUiState,
     viewModel: ManagerViewModel,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val apps = state.apps
     val visible = apps.visibleApps
     LazyColumn(
@@ -90,7 +90,7 @@ fun AppsScreen(
                             Text(
                                 text = "应用总占用",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = extra.secondaryText,
+                                color = palette.muted,
                             )
                             Text(
                                 text = if (apps.loading && apps.apps.isEmpty()) "读取中…" else Formatters.formatBytes(apps.totalBytes),
@@ -114,7 +114,7 @@ fun AppsScreen(
                             "当前仅统计安装包体积，未包含应用数据与缓存"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = extra.secondaryText,
+                        color = palette.muted,
                     )
                 }
 
@@ -141,7 +141,7 @@ fun AppsScreen(
                         InlineNotice(
                             text = "应用列表读取失败：${apps.error}",
                             glyph = ManagerGlyph.WARNING,
-                            tint = extra.danger,
+                            tint = palette.danger,
                         )
                         SecondaryButton(
                             text = "重新读取",
@@ -214,7 +214,7 @@ fun AppsScreen(
                     Text(
                         text = "正在读取已安装应用…",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = extra.secondaryText,
+                        color = palette.muted,
                     )
                 }
             }
@@ -261,7 +261,7 @@ private fun BoxedAppRow(
 
 @Composable
 fun AppRowContent(app: InstalledAppInfo) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -287,7 +287,7 @@ fun AppRowContent(app: InstalledAppInfo) {
             Text(
                 text = "版本 ${app.versionName} · 目标 SDK ${app.targetSdk}",
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -295,7 +295,7 @@ fun AppRowContent(app: InstalledAppInfo) {
             Text(
                 text = "安装于 ${Formatters.formatDate(app.firstInstallTime)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -311,29 +311,29 @@ fun AppRowContent(app: InstalledAppInfo) {
             Text(
                 text = if (app.size.exact) "精确" else "安装包估算",
                 style = MaterialTheme.typography.labelSmall,
-                color = extra.secondaryText,
+                color = palette.muted,
             )
         }
         Spacer(Modifier.width(2.dp))
         ManagerIcon(
             glyph = ManagerGlyph.CHEVRON_RIGHT,
             size = 16.dp,
-            tint = extra.secondaryText,
+            tint = palette.muted,
         )
     }
 }
 
 @Composable
 fun SystemTag() {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val shape = RoundedCornerShape(50)
     Text(
         text = "系统",
         style = MaterialTheme.typography.labelSmall,
-        color = extra.secondaryText,
+        color = palette.muted,
         modifier = Modifier
             .clip(shape)
-            .background(extra.chipBackground)
+            .background(palette.surfaceAlt)
             .padding(horizontal = 7.dp, vertical = 2.dp),
     )
 }

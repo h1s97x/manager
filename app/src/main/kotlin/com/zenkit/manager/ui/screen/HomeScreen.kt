@@ -52,7 +52,7 @@ fun HomeScreen(
     state: ManagerUiState,
     viewModel: ManagerViewModel,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val overview = state.overview.overview
     Column(
         modifier = Modifier
@@ -89,7 +89,7 @@ fun HomeScreen(
                     InlineNotice(
                         text = "设备状态读取失败：${state.overview.error}",
                         glyph = ManagerGlyph.WARNING,
-                        tint = extra.danger,
+                        tint = palette.danger,
                     )
                     SecondaryButton(
                         text = "重新读取",
@@ -139,13 +139,13 @@ fun HomeScreen(
                                 "正在统计应用数量…"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = extra.secondaryText,
+                            color = palette.muted,
                         )
                     }
                     ManagerIcon(
                         glyph = ManagerGlyph.CHEVRON_RIGHT,
                         size = 20.dp,
-                        tint = extra.secondaryText,
+                        tint = palette.muted,
                     )
                 }
             }
@@ -156,7 +156,7 @@ fun HomeScreen(
                     onClick = { viewModel.selectTab(ManagerTab.STORAGE) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(glyph = ManagerGlyph.SHIELD, tint = extra.warning)
+                        IconBadge(glyph = ManagerGlyph.SHIELD, tint = palette.warning)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -168,7 +168,7 @@ fun HomeScreen(
                             Text(
                                 text = "授权后可分析大文件、缓存与空文件夹",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = extra.secondaryText,
+                                color = palette.muted,
                             )
                         }
                         Text(
@@ -196,13 +196,13 @@ fun HomeScreen(
                             Text(
                                 text = "按类别统计、查找大文件、清理缓存与空文件夹",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = extra.secondaryText,
+                                color = palette.muted,
                             )
                         }
                         ManagerIcon(
                             glyph = ManagerGlyph.CHEVRON_RIGHT,
                             size = 20.dp,
-                            tint = extra.secondaryText,
+                            tint = palette.muted,
                         )
                     }
                 }
@@ -219,13 +219,13 @@ fun HomeScreen(
                 ManagerIcon(
                     glyph = ManagerGlyph.LOCK,
                     size = 14.dp,
-                    tint = extra.success,
+                    tint = palette.success,
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = "纯本地离线运行 · 不申请网络权限",
                     style = MaterialTheme.typography.bodySmall,
-                    color = extra.secondaryText,
+                    color = palette.muted,
                 )
             }
         }
@@ -238,14 +238,14 @@ private fun StorageHeroCard(
     overviewLoading: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val storage: DeviceStorageStatus? = overview?.storage
     val white = Color.White
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(extra.heroStart, extra.heroEnd)))
+            .background(Brush.linearGradient(listOf(palette.accentDeep, palette.accent)))
             .padding(20.dp),
     ) {
         Column {
@@ -335,7 +335,7 @@ private fun MemoryCard(
     loading: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val tint = Color(0xFF14B8A6)
     ManagerCard(modifier = modifier) {
         Column {
@@ -362,7 +362,7 @@ private fun MemoryCard(
             Text(
                 text = if (memory != null) "共 ${Formatters.formatBytes(memory.totalBytes)}" else "内存状态",
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
             )
             Spacer(Modifier.height(10.dp))
             ManagerProgressBar(
@@ -380,9 +380,9 @@ private fun BatteryCard(
     loading: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val charging = battery?.state == BatteryState.CHARGING || battery?.state == BatteryState.FULL
-    val tint = if (charging) extra.success else extra.warning
+    val tint = if (charging) palette.success else palette.warning
     ManagerCard(modifier = modifier) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -408,7 +408,7 @@ private fun BatteryCard(
             Text(
                 text = battery?.state?.label ?: "电量状态",
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
             )
             Spacer(Modifier.height(10.dp))
             ManagerProgressBar(

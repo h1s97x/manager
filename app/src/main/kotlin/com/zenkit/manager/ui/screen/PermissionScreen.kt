@@ -42,7 +42,7 @@ fun PermissionScreen(
     state: ManagerUiState,
     viewModel: ManagerViewModel,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val needsAllFiles = state.requiredMode == StorageAccessMode.ALL_FILES
     val legacyPermissions = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -98,7 +98,7 @@ fun PermissionScreen(
                         "当前系统需要授予存储读写权限，才能扫描共享存储中的文件并执行清理。"
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = extra.secondaryText,
+                    color = palette.muted,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -170,7 +170,7 @@ fun PermissionScreen(
             InlineNotice(
                 text = "本应用完全离线运行，不申请网络权限；文件名称、大小等信息只在本机读取与展示。",
                 glyph = ManagerGlyph.LOCK,
-                tint = extra.success,
+                tint = palette.success,
                 modifier = Modifier.staggeredEntrance(4),
             )
         }
@@ -179,7 +179,7 @@ fun PermissionScreen(
 
 @Composable
 private fun PermissionReason(text: String) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = Modifier.padding(vertical = 5.dp),
         verticalAlignment = Alignment.Top,
@@ -187,7 +187,7 @@ private fun PermissionReason(text: String) {
         ManagerIcon(
             glyph = ManagerGlyph.CHECK,
             size = 16.dp,
-            tint = extra.success,
+            tint = palette.success,
             modifier = Modifier.padding(top = 2.dp),
         )
         Spacer(Modifier.width(8.dp))

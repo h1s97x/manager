@@ -64,7 +64,7 @@ fun StorageScreen(
         PermissionScreen(state = state, viewModel = viewModel)
         return
     }
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val scanState = state.scan
     val result = scanState.result
     Column(
@@ -106,7 +106,7 @@ fun StorageScreen(
                         Text(
                             text = "扫描共享存储中的文件，按类别统计占用并给出清理建议。",
                             style = MaterialTheme.typography.bodySmall,
-                            color = extra.secondaryText,
+                            color = palette.muted,
                         )
                         Spacer(Modifier.height(14.dp))
                         PrimaryButton(
@@ -128,7 +128,7 @@ fun StorageScreen(
                         InlineNotice(
                             text = "重新扫描失败：${scanState.error}",
                             glyph = ManagerGlyph.WARNING,
-                            tint = extra.danger,
+                            tint = palette.danger,
                         )
                     }
                     ScanSummaryCard(result = result, scanning = scanState.scanning)
@@ -165,7 +165,7 @@ fun StorageScreen(
                             "扫描于 ${Formatters.formatDateTime(result.scannedAtMillis)} · 共 ${result.totalFiles} 个文件 · 已跳过受保护目录"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = extra.secondaryText,
+                        color = palette.muted,
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
@@ -176,7 +176,7 @@ fun StorageScreen(
 
 @Composable
 private fun ScanningCard() {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     ManagerCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(
@@ -195,7 +195,7 @@ private fun ScanningCard() {
                 Text(
                     text = "会跳过 Android 等受保护目录，不会修改任何文件。",
                     style = MaterialTheme.typography.bodySmall,
-                    color = extra.secondaryText,
+                    color = palette.muted,
                 )
             }
         }
@@ -204,12 +204,12 @@ private fun ScanningCard() {
 
 @Composable
 private fun ScanErrorCard(message: String, onRetry: () -> Unit) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         InlineNotice(
             text = "扫描失败：$message",
             glyph = ManagerGlyph.WARNING,
-            tint = extra.danger,
+            tint = palette.danger,
         )
         PrimaryButton(
             text = "重新扫描",
@@ -222,7 +222,7 @@ private fun ScanErrorCard(message: String, onRetry: () -> Unit) {
 
 @Composable
 private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     ManagerCard(modifier = Modifier.staggeredEntrance(0)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -237,7 +237,7 @@ private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
                     Text(
                         text = "已统计文件",
                         style = MaterialTheme.typography.labelLarge,
-                        color = extra.secondaryText,
+                        color = palette.muted,
                     )
                     Text(
                         text = Formatters.formatBytes(result.totalBytes),
@@ -257,14 +257,14 @@ private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
             Text(
                 text = "共 ${result.totalFiles} 个文件 · 不含 Android 等受保护目录",
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
             )
             if (result.unreadableDirs > 0) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "另有 ${result.unreadableDirs} 个目录无法读取，可能受系统权限限制。",
                     style = MaterialTheme.typography.bodySmall,
-                    color = extra.warning,
+                    color = palette.warning,
                 )
             }
             if (result.truncated) {
@@ -272,7 +272,7 @@ private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
                 InlineNotice(
                     text = "文件数量超过上限或目录层级过深，本次结果已截断，仅展示已扫描到的部分。",
                     glyph = ManagerGlyph.WARNING,
-                    tint = extra.warning,
+                    tint = palette.warning,
                 )
             }
         }
@@ -284,7 +284,7 @@ private fun CategoryBreakdownSection(
     result: StorageScanResult,
     onOpenCategory: (StorageCategory) -> Unit,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Column(modifier = Modifier.staggeredEntrance(1)) {
         SectionHeader(title = "分类占用", subtitle = "点击类别查看该类文件列表")
         ManagerCard {
@@ -308,8 +308,8 @@ private fun CategoryRow(
     totalBytes: Long,
     onClick: () -> Unit,
 ) {
-    val extra = LocalManagerColors.current
-    val color = extra.categoryColor(summary.category)
+    val palette = LocalManagerColors.current
+    val color = palette.categoryColor(summary.category)
     val ratio = if (totalBytes > 0L) summary.sizeBytes.toFloat() / totalBytes.toFloat() else 0f
     Row(
         modifier = Modifier
@@ -350,14 +350,14 @@ private fun CategoryRow(
             Text(
                 text = "${summary.fileCount} 个文件 · ${Formatters.percent(summary.sizeBytes, totalBytes)}%",
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
             )
         }
         Spacer(Modifier.width(4.dp))
         ManagerIcon(
             glyph = ManagerGlyph.CHEVRON_RIGHT,
             size = 18.dp,
-            tint = extra.secondaryText,
+            tint = palette.muted,
         )
     }
 }
@@ -367,7 +367,7 @@ private fun LargeFilesSection(
     result: StorageScanResult,
     onOpenFile: (FileRecord) -> Unit,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Column(modifier = Modifier.staggeredEntrance(2)) {
         SectionHeader(
             title = "大文件",
@@ -378,7 +378,7 @@ private fun LargeFilesSection(
                 Text(
                     text = "未发现 ${Formatters.formatBytes(StorageRules.LARGE_FILE_THRESHOLD_BYTES)} 以上的大文件。",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = extra.secondaryText,
+                    color = palette.muted,
                 )
             }
         } else {
@@ -404,8 +404,8 @@ private fun FileListRow(
     rootPath: String,
     onClick: () -> Unit,
 ) {
-    val extra = LocalManagerColors.current
-    val color = extra.categoryColor(record.category)
+    val palette = LocalManagerColors.current
+    val color = palette.categoryColor(record.category)
     val relative = relativeDisplayPath(rootPath, record.path)
     val parent = relative.substringBeforeLast('/', missingDelimiterValue = "/").ifEmpty { "/" }
     Row(
@@ -435,7 +435,7 @@ private fun FileListRow(
             Text(
                 text = "${record.category.label} · $parent",
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -451,14 +451,14 @@ private fun FileListRow(
             Text(
                 text = Formatters.formatDate(record.lastModified),
                 style = MaterialTheme.typography.labelSmall,
-                color = extra.secondaryText,
+                color = palette.muted,
             )
         }
         Spacer(Modifier.width(2.dp))
         ManagerIcon(
             glyph = ManagerGlyph.CHEVRON_RIGHT,
             size = 16.dp,
-            tint = extra.secondaryText,
+            tint = palette.muted,
         )
     }
 }
@@ -469,7 +469,7 @@ private fun CacheCleanupSection(
     busy: Boolean,
     onClean: () -> Unit,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     var showConfirm by remember { mutableStateOf(false) }
     val totalSize = result.cacheDirs.sumOf { it.sizeBytes }
     Column(modifier = Modifier.staggeredEntrance(3)) {
@@ -483,7 +483,7 @@ private fun CacheCleanupSection(
                     Text(
                         text = "未发现可清理的缓存目录。",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = extra.secondaryText,
+                        color = palette.muted,
                     )
                 } else {
                     result.cacheDirs.forEachIndexed { index, suggestion ->
@@ -520,7 +520,7 @@ private fun CacheCleanupSection(
 
 @Composable
 private fun CacheRow(rootPath: String, suggestion: CacheSuggestion) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -529,7 +529,7 @@ private fun CacheRow(rootPath: String, suggestion: CacheSuggestion) {
     ) {
         IconBadge(
             glyph = if (suggestion.isOwnAppCache) ManagerGlyph.CLEAN else ManagerGlyph.FOLDER,
-            tint = extra.warning,
+            tint = palette.warning,
             size = 38.dp,
             iconSize = 19.dp,
         )
@@ -550,7 +550,7 @@ private fun CacheRow(rootPath: String, suggestion: CacheSuggestion) {
                     "${relativeDisplayPath(rootPath, suggestion.path)} · ${suggestion.fileCount} 个文件"
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -570,7 +570,7 @@ private fun EmptyDirsSection(
     busy: Boolean,
     onClean: () -> Unit,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     var showConfirm by remember { mutableStateOf(false) }
     Column(modifier = Modifier.staggeredEntrance(4)) {
         SectionHeader(
@@ -583,7 +583,7 @@ private fun EmptyDirsSection(
                     Text(
                         text = "未发现空文件夹。",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = extra.secondaryText,
+                        color = palette.muted,
                     )
                 } else {
                     result.emptyDirs.forEachIndexed { index, suggestion ->
@@ -597,7 +597,7 @@ private fun EmptyDirsSection(
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
                         glyph = ManagerGlyph.TRASH,
-                        tint = extra.danger,
+                        tint = palette.danger,
                     )
                 }
             }
@@ -621,7 +621,7 @@ private fun EmptyDirsSection(
 
 @Composable
 private fun EmptyDirRow(rootPath: String, suggestion: EmptyDirSuggestion) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -630,7 +630,7 @@ private fun EmptyDirRow(rootPath: String, suggestion: EmptyDirSuggestion) {
     ) {
         IconBadge(
             glyph = ManagerGlyph.FOLDER,
-            tint = extra.warning,
+            tint = palette.warning,
             size = 38.dp,
             iconSize = 19.dp,
         )
@@ -647,7 +647,7 @@ private fun EmptyDirRow(rootPath: String, suggestion: EmptyDirSuggestion) {
             Text(
                 text = relativeDisplayPath(rootPath, suggestion.path),
                 style = MaterialTheme.typography.bodySmall,
-                color = extra.secondaryText,
+                color = palette.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -656,7 +656,7 @@ private fun EmptyDirRow(rootPath: String, suggestion: EmptyDirSuggestion) {
         Text(
             text = "空",
             style = MaterialTheme.typography.labelMedium,
-            color = extra.secondaryText,
+            color = palette.muted,
         )
     }
 }

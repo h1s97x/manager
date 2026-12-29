@@ -50,13 +50,13 @@ fun ManagerCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable () -> Unit,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val shape = RoundedCornerShape(22.dp)
     val base = modifier
         .fillMaxWidth()
         .clip(shape)
         .background(containerColor)
-        .border(1.dp, extra.cardBorder, shape)
+        .border(1.dp, palette.hairline, shape)
     val interactive = if (onClick != null) base.bounceClick(onClick = onClick) else base
     // 用 Column 承载内容，避免调用方直接传入多个子项时在 Box 中彼此重叠。
     Column(modifier = interactive.padding(contentPadding)) {
@@ -92,7 +92,7 @@ fun SectionHeader(
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -103,7 +103,7 @@ fun SectionHeader(
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             if (subtitle != null) {
                 Spacer(Modifier.height(2.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = extra.secondaryText)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = palette.muted)
             }
         }
         if (actionText != null && onAction != null) {
@@ -128,7 +128,7 @@ fun ManagerTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -166,7 +166,7 @@ fun ManagerTopBar(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = extra.secondaryText,
+                    color = palette.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -208,9 +208,9 @@ fun ManagerChip(
     modifier: Modifier = Modifier,
     glyph: ManagerGlyph? = null,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     val shape = RoundedCornerShape(50)
-    val background = if (selected) MaterialTheme.colorScheme.primary else extra.chipBackground
+    val background = if (selected) MaterialTheme.colorScheme.primary else palette.surfaceAlt
     val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = modifier
@@ -270,13 +270,13 @@ fun SecondaryButton(
     glyph: ManagerGlyph? = null,
     tint: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(46.dp),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, if (enabled) extra.cardBorder else extra.cardBorder.copy(alpha = 0.5f)),
+        border = BorderStroke(1.dp, if (enabled) palette.hairline else palette.hairline.copy(alpha = 0.5f)),
         contentPadding = PaddingValues(horizontal = 16.dp),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = tint),
     ) {
@@ -327,7 +327,7 @@ fun InlineNotice(
     glyph: ManagerGlyph = ManagerGlyph.INFO,
     tint: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -341,7 +341,7 @@ fun InlineNotice(
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
-            color = if (tint == extra.danger) extra.danger else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (tint == palette.danger) palette.danger else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
     }
@@ -358,8 +358,8 @@ fun ConfirmDialog(
     danger: Boolean = false,
     glyph: ManagerGlyph = if (danger) ManagerGlyph.WARNING else ManagerGlyph.INFO,
 ) {
-    val extra = LocalManagerColors.current
-    val accent = if (danger) extra.danger else MaterialTheme.colorScheme.primary
+    val palette = LocalManagerColors.current
+    val accent = if (danger) palette.danger else MaterialTheme.colorScheme.primary
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(26.dp),
@@ -386,7 +386,7 @@ fun ConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(dismissText, color = extra.secondaryText)
+                Text(dismissText, color = palette.muted)
             }
         },
     )
@@ -401,7 +401,7 @@ fun EmptyState(
     actionText: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -420,7 +420,7 @@ fun EmptyState(
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = extra.secondaryText,
+            color = palette.muted,
         )
         if (actionText != null && onAction != null) {
             Spacer(Modifier.height(18.dp))
@@ -431,11 +431,11 @@ fun EmptyState(
 
 @Composable
 fun VerticalDivider(modifier: Modifier = Modifier) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(extra.divider),
+            .background(palette.hairline),
     )
 }

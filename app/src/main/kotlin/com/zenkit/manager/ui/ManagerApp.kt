@@ -74,7 +74,7 @@ fun ManagerApp(viewModel: ManagerViewModel) {
     }
 
     ManagerTheme(darkTheme = darkTheme) {
-        val extra = LocalManagerColors.current
+        val palette = LocalManagerColors.current
         val snackbarHostState = remember { SnackbarHostState() }
         val message = state.message
         LaunchedEffect(message?.id) {
@@ -95,7 +95,7 @@ fun ManagerApp(viewModel: ManagerViewModel) {
                     Snackbar(
                         snackbarData = data,
                         shape = RoundedCornerShape(16.dp),
-                        containerColor = if (message?.isError == true) extra.danger else MaterialTheme.colorScheme.inverseSurface,
+                        containerColor = if (message?.isError == true) palette.danger else MaterialTheme.colorScheme.inverseSurface,
                         contentColor = Color.White,
                     )
                 }
@@ -175,18 +175,18 @@ private fun ManagerBottomBar(
     current: ManagerTab,
     onSelect: (ManagerTab) -> Unit,
 ) {
-    val extra = LocalManagerColors.current
+    val palette = LocalManagerColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(extra.navSurface)
+            .background(palette.surfaceHigh)
             .navigationBarsPadding(),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(extra.divider),
+                .background(palette.hairline),
         )
         Row(
             modifier = Modifier
@@ -197,7 +197,7 @@ private fun ManagerBottomBar(
             ManagerTab.entries.forEach { tab ->
                 val selected = tab == current
                 val tint by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.primary else extra.secondaryText,
+                    targetValue = if (selected) MaterialTheme.colorScheme.primary else palette.muted,
                     animationSpec = ManagerMotion.fastTween(),
                     label = "tab-tint",
                 )
