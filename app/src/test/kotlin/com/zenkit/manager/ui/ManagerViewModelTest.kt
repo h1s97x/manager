@@ -15,6 +15,9 @@ import com.zenkit.manager.domain.model.BatteryStatus
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
 import com.zenkit.manager.domain.model.CleanResult
+import com.zenkit.manager.domain.model.CleanupHistoryStore
+import com.zenkit.manager.domain.model.CleanupKind
+import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.MemoryStatus
 import com.zenkit.manager.domain.model.DeviceOverview
 import com.zenkit.manager.domain.model.DeviceStorageStatus
@@ -45,6 +48,17 @@ class ManagerViewModelTest {
             saveCount += 1
             if (failSave) error("写入失败")
             stored = settings
+        }
+    }
+
+    private class FakeCleanupHistoryStore(
+        var stored: List<CleanupRecord> = emptyList(),
+    ) : CleanupHistoryStore {
+        var saveCount = 0
+        override suspend fun load(): List<CleanupRecord> = stored
+        override suspend fun save(records: List<CleanupRecord>) {
+            saveCount += 1
+            stored = records
         }
     }
 
@@ -186,6 +200,7 @@ class ManagerViewModelTest {
         val cleaner: FakeCleaner,
         val apps: FakeApps,
         val device: FakeDevice,
+        val history: FakeCleanupHistoryStore,
     )
 
     private fun fixture(
@@ -197,6 +212,8 @@ class ManagerViewModelTest {
             app("com.android.settings", "系统设置", 500L, system = true, installed = 500L),
         ),
         exact: Boolean = true,
+        initialHistory: List<CleanupRecord> = emptyList(),
+        now: Long = 1_700_000_500_000L,
     ): Fixture {
         val settings = FakeSettingsStore(initialSettings)
         val access = FakeAccess(mode = initialMode, usage = usage)
@@ -204,6 +221,7 @@ class ManagerViewModelTest {
         val cleaner = FakeCleaner()
         val apps = FakeApps(AppLoadResult(appList, exact))
         val device = FakeDevice(overview)
+        val history = FakeCleanupHistoryStore(initialHistory)
         val vm = ManagerViewModel(
             settingsStore = settings,
             storageAccess = access,
@@ -211,10 +229,12 @@ class ManagerViewModelTest {
             storageCleaner = cleaner,
             appRepository = apps,
             deviceStatusProvider = device,
+            cleanupHistoryStore = history,
+            clock = { now },
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
-        return Fixture(vm, settings, access, scanner, cleaner, apps, device)
+        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history)
     }
 
     @Test
@@ -460,5 +480,63 @@ class ManagerViewModelTest {
         assertEquals(ManagerRoute.AppDetail("com.example.user"), f.viewModel.state.value.route)
         f.viewModel.closeRoute()
         assertNull(f.viewModel.state.value.route)
+    }
+
+    @Test
+    fun cleanupHistoryIsLoadedOnInit() {
+        val existing = CleanupRecord(CleanupKind.CACHE, 1_700_000_000_000L, 3, 4096L)
+        val f = fixture(initialHistory = listOf(existing))
+        val state = f.viewModel.state.value
+        assertEquals(listOf(existing), state.cleanupHistory)
+        assertEquals(1, state.cleanupStats.totalCount)
+        assertEquals(4096L, state.cleanupStats.totalFreedBytes)
+    }
+
+    @Test
+    fun cleanupActionsAreRecordedNewestFirstAndPersisted() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, now = 1_700_000_500_000L)
+        f.viewModel.startScan()
+        f.viewModel.deleteFile(sampleFile)
+        f.viewModel.cleanCache()
+        f.viewModel.cleanEmptyDirs()
+        val state = f.viewModel.state.value
+        assertEquals(
+            listOf(CleanupKind.EMPTY_DIRS, CleanupKind.CACHE, CleanupKind.FILE_DELETE),
+            state.cleanupHistory.map { it.kind },
+        )
+        val delete = state.cleanupHistory.last()
+        assertEquals(1_700_000_500_000L, delete.timestampMillis)
+        assertEquals(1, delete.removedItems)
+        assertEquals(1024L, delete.freedBytes)
+        assertEquals(4, state.cleanupStats.totalRemovedItems)
+        assertEquals(3072L, state.cleanupStats.totalFreedBytes)
+        assertEquals(state.cleanupHistory, f.history.stored)
+        assertEquals(3, f.history.saveCount)
+    }
+
+    @Test
+    fun failedCleanupDoesNotRecordHistory() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.cleaner.deleteResult = CleanResult(0, 0L, listOf("没有写入权限"))
+        f.viewModel.deleteFile(sampleFile)
+        f.cleaner.cacheResult = CleanResult(0, 0L, listOf("不可写"))
+        f.viewModel.cleanCache()
+        assertTrue(f.viewModel.state.value.cleanupHistory.isEmpty())
+        assertTrue(f.history.stored.isEmpty())
+        assertEquals(0, f.history.saveCount)
+    }
+
+    @Test
+    fun clearCleanupHistoryClearsStateAndStore() {
+        val existing = CleanupRecord(CleanupKind.FILE_DELETE, 1_700_000_000_000L, 1, 2048L)
+        val f = fixture(initialHistory = listOf(existing))
+        f.viewModel.clearCleanupHistory()
+        assertTrue(f.viewModel.state.value.cleanupHistory.isEmpty())
+        assertTrue(f.history.stored.isEmpty())
+        assertEquals(1, f.history.saveCount)
+        // 已为空时不重复写入
+        f.viewModel.clearCleanupHistory()
+        assertEquals(1, f.history.saveCount)
     }
 }

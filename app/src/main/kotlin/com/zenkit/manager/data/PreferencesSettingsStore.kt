@@ -2,6 +2,9 @@ package com.zenkit.manager.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.zenkit.manager.domain.model.CleanupHistoryCodec
+import com.zenkit.manager.domain.model.CleanupHistoryStore
+import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.SettingsCodec
@@ -39,5 +42,20 @@ class PreferencesManagerSettingsStore(
 
     companion object {
         const val KEY_SETTINGS = "settings_v1"
+    }
+}
+
+class PreferencesCleanupHistoryStore(
+    private val store: KeyValueStore,
+) : CleanupHistoryStore {
+    override suspend fun load(): List<CleanupRecord> =
+        CleanupHistoryCodec.decode(store.getString(KEY_CLEANUP_HISTORY))
+
+    override suspend fun save(records: List<CleanupRecord>) {
+        store.putString(KEY_CLEANUP_HISTORY, CleanupHistoryCodec.encode(records))
+    }
+
+    companion object {
+        const val KEY_CLEANUP_HISTORY = "cleanup_history_v1"
     }
 }

@@ -16,9 +16,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.BuildConfig
+import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
+import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.ui.ManagerTab
 import com.zenkit.manager.ui.ManagerUiState
@@ -28,10 +32,13 @@ import com.zenkit.manager.ui.components.ManagerCard
 import com.zenkit.manager.ui.components.ManagerChip
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.SectionHeader
+import com.zenkit.manager.ui.components.VerticalDivider
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
+import com.zenkit.manager.ui.theme.ManagerShapes
 import com.zenkit.manager.ui.theme.ManagerTone
+import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
 import com.zenkit.manager.ui.theme.successTone
 import com.zenkit.manager.ui.theme.warningTone
@@ -217,6 +224,17 @@ fun SettingsScreen(
             }
 
             Column(Modifier.staggeredEntrance(3)) {
+                SectionHeader(title = "清理记录")
+                CleanupHistoryCard(
+                    records = state.cleanupHistory,
+                    totalFreedBytes = state.cleanupStats.totalFreedBytes,
+                    totalRemovedItems = state.cleanupStats.totalRemovedItems,
+                    lastCleanupAtMillis = state.cleanupStats.lastCleanupAtMillis,
+                    onClear = viewModel::clearCleanupHistory,
+                )
+            }
+
+            Column(Modifier.staggeredEntrance(4)) {
                 SectionHeader(title = "关于")
                 ManagerCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -248,6 +266,109 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CleanupHistoryCard(
+    records: List<CleanupRecord>,
+    totalFreedBytes: Long,
+    totalRemovedItems: Int,
+    lastCleanupAtMillis: Long?,
+    onClear: () -> Unit,
+) {
+    val palette = LocalManagerColors.current
+    val accentTone = ManagerTone(palette.accentSoft, palette.onAccentSoft)
+    ManagerCard {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(
+                    glyph = ManagerGlyph.CLEAN,
+                    tone = accentTone,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (records.isEmpty()) {
+                            "暂无清理记录"
+                        } else {
+                            "累计释放 ${Formatters.formatBytes(totalFreedBytes)}"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.text,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (records.isEmpty()) {
+                            "删除文件、清理缓存或空文件夹后，会在这里统计最近 ${com.zenkit.manager.domain.model.CleanupHistoryCodec.MAX_RECORDS} 次清理。"
+                        } else {
+                            "共 ${records.size} 次 · 处理 $totalRemovedItems 项 · 最近 ${
+                                Formatters.formatDateTime(lastCleanupAtMillis ?: 0L)
+                            }"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.muted,
+                    )
+                }
+                if (records.isNotEmpty()) {
+                    Text(
+                        text = "清空",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.accent,
+                        modifier = Modifier
+                            .clip(ManagerShapes.Pill)
+                            .pressClickable(role = Role.Button, pressedScale = 0.94f, onClick = onClear)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            if (records.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                records.take(5).forEachIndexed { index, record ->
+                    if (index > 0) VerticalDivider(inset = 2.dp)
+                    CleanupHistoryRow(record)
+                }
+                if (records.size > 5) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "仅显示最近 5 条，共保存 ${records.size} 条记录。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.muted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CleanupHistoryRow(record: CleanupRecord) {
+    val palette = LocalManagerColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = record.kind.label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.text,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "${Formatters.formatDateTime(record.timestampMillis)} · 处理 ${record.removedItems} 项",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.muted,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = if (record.freedBytes > 0L) Formatters.formatBytes(record.freedBytes) else "—",
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.text,
+        )
     }
 }
 

@@ -15,6 +15,10 @@ import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppSort
 import com.zenkit.manager.domain.model.CacheSuggestion
+import com.zenkit.manager.domain.model.CleanupHistoryCodec
+import com.zenkit.manager.domain.model.CleanupHistoryStore
+import com.zenkit.manager.domain.model.CleanupKind
+import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.ManagerSettings
@@ -37,6 +41,8 @@ class ManagerViewModel(
     private val storageCleaner: StorageCleaner,
     private val appRepository: AppRepository,
     private val deviceStatusProvider: DeviceStatusProvider,
+    private val cleanupHistoryStore: CleanupHistoryStore,
+    private val clock: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val ownsScope: Boolean = true,
 ) : ViewModel() {
@@ -54,6 +60,7 @@ class ManagerViewModel(
 
     init {
         loadSettings()
+        loadCleanupHistory()
         refreshOverview()
         refreshApps()
     }
@@ -68,6 +75,27 @@ class ManagerViewModel(
             val loaded = runCatching { settingsStore.load() }.getOrDefault(ManagerSettings())
             _state.update { it.copy(settings = loaded) }
         }
+    }
+
+    private fun loadCleanupHistory() {
+        scope.launch {
+            val loaded = runCatching { cleanupHistoryStore.load() }.getOrDefault(emptyList())
+            _state.update { it.copy(cleanupHistory = loaded) }
+        }
+    }
+
+    /** 清理成功后追加一条本地记录并持久化；无实际处理项时忽略。 */
+    private suspend fun recordCleanup(kind: CleanupKind, removedItems: Int, freedBytes: Long) {
+        if (removedItems <= 0 && freedBytes <= 0L) return
+        val record = CleanupRecord(
+            kind = kind,
+            timestampMillis = clock(),
+            removedItems = removedItems,
+            freedBytes = freedBytes,
+        )
+        val updated = CleanupHistoryCodec.append(_state.value.cleanupHistory, record)
+        _state.update { it.copy(cleanupHistory = updated) }
+        runCatching { cleanupHistoryStore.save(updated) }
     }
 
     /** 从系统设置页返回时刷新权限、设备状态与应用列表；必要时自动开始存储分析。 */
@@ -245,6 +273,7 @@ class ManagerViewModel(
                     if (route is ManagerRoute.FileDetail && route.record.path == record.path) {
                         _state.update { it.copy(route = null) }
                     }
+                    recordCleanup(CleanupKind.FILE_DELETE, outcome.removedItems, outcome.freedBytes)
                     showMessage("已删除 ${record.name}，释放 ${Formatters.formatBytes(outcome.freedBytes)}")
                     startScan()
                 } else {
@@ -271,6 +300,7 @@ class ManagerViewModel(
                     showMessage("清理失败：${cleaned.failures.first()}", isError = true)
                 } else {
                     val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
+                    recordCleanup(CleanupKind.CACHE, cleaned.removedItems, cleaned.freedBytes)
                     showMessage("已清理 ${cleaned.removedItems} 项缓存，释放 ${Formatters.formatBytes(cleaned.freedBytes)}$suffix")
                     if (cleaned.removedItems > 0 || cleaned.freedBytes > 0L) startScan()
                 }
@@ -295,6 +325,7 @@ class ManagerViewModel(
                     showMessage("清理失败：${cleaned.failures.first()}", isError = true)
                 } else {
                     val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
+                    recordCleanup(CleanupKind.EMPTY_DIRS, cleaned.removedItems, cleaned.freedBytes)
                     showMessage("已移除 ${cleaned.removedItems} 个空文件夹$suffix")
                     if (cleaned.removedItems > 0) startScan()
                 }
@@ -318,6 +349,16 @@ class ManagerViewModel(
 
     fun changeAppSort(sort: AppSort) {
         _state.update { it.copy(apps = it.apps.copy(sort = sort)) }
+    }
+
+    fun clearCleanupHistory() {
+        if (_state.value.cleanupHistory.isEmpty()) return
+        _state.update { it.copy(cleanupHistory = emptyList()) }
+        scope.launch {
+            runCatching { cleanupHistoryStore.save(emptyList()) }.onFailure { error ->
+                showMessage("清理记录保存失败：${error.message ?: "未知错误"}", isError = true)
+            }
+        }
     }
 
     fun changeAppFilter(filter: AppFilter) {
@@ -345,6 +386,7 @@ class ManagerViewModel(
                     storageCleaner = container.storageCleaner,
                     appRepository = container.appRepository,
                     deviceStatusProvider = container.deviceStatusProvider,
+                    cleanupHistoryStore = container.cleanupHistoryStore,
                 )
             }
         }

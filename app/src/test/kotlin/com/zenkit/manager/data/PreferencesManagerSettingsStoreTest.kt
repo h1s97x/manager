@@ -1,11 +1,14 @@
 package com.zenkit.manager.data
 
+import com.zenkit.manager.domain.model.CleanupKind
+import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ThemeMode
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private class InMemoryKeyValueStore : KeyValueStore {
     val values = HashMap<String, String>()
@@ -41,5 +44,34 @@ class PreferencesManagerSettingsStoreTest {
         val store = PreferencesManagerSettingsStore(backing)
         assertEquals(ManagerSettings(), store.load())
         assertNull(backing.values["missing"])
+    }
+}
+
+class PreferencesCleanupHistoryStoreTest {
+    @Test
+    fun loadsEmptyWhenNothingStored() = runBlocking {
+        val store = PreferencesCleanupHistoryStore(InMemoryKeyValueStore())
+        assertTrue(store.load().isEmpty())
+    }
+
+    @Test
+    fun persistsAndReloadsRecords() = runBlocking {
+        val backing = InMemoryKeyValueStore()
+        val store = PreferencesCleanupHistoryStore(backing)
+        val records = listOf(
+            CleanupRecord(CleanupKind.CACHE, 2_000L, 3, 4096L),
+            CleanupRecord(CleanupKind.FILE_DELETE, 1_000L, 1, 1024L),
+        )
+        store.save(records)
+        assertTrue(backing.values.containsKey(PreferencesCleanupHistoryStore.KEY_CLEANUP_HISTORY))
+        assertEquals(records, store.load())
+    }
+
+    @Test
+    fun ignoresCorruptedStoredValue() = runBlocking {
+        val backing = InMemoryKeyValueStore()
+        backing.values[PreferencesCleanupHistoryStore.KEY_CLEANUP_HISTORY] = "broken"
+        val store = PreferencesCleanupHistoryStore(backing)
+        assertTrue(store.load().isEmpty())
     }
 }

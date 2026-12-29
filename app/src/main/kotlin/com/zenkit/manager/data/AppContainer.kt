@@ -1,6 +1,7 @@
 package com.zenkit.manager.data
 
 import android.content.Context
+import com.zenkit.manager.domain.model.CleanupHistoryStore
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 
 /**
@@ -8,9 +9,12 @@ import com.zenkit.manager.domain.model.ManagerSettingsStore
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+    private val keyValueStore = SharedPreferencesStore.create(appContext)
 
     val settingsStore: ManagerSettingsStore =
-        PreferencesManagerSettingsStore(SharedPreferencesStore.create(appContext))
+        PreferencesManagerSettingsStore(keyValueStore)
+    val cleanupHistoryStore: CleanupHistoryStore =
+        PreferencesCleanupHistoryStore(keyValueStore)
     val storageAccess: StorageAccessController = StorageAccess(appContext)
     val storageScanner: StorageScanner = AndroidStorageScanner(appContext)
     val storageCleaner: StorageCleaner = AndroidStorageCleaner(appContext)
