@@ -21,6 +21,42 @@ class FormattersTest {
     @Test
     fun bumpsUnitWhenRoundingReaches1024() {
         assertEquals("1.0 MB", Formatters.formatBytes(1024L * 1024 - 1))
+        assertEquals("1.0 GB", Formatters.formatBytes(1024L * 1024 * 1024 - 1))
+        assertEquals("1023.9 KB", Formatters.formatBytes(1024L * 1024 - 100))
+    }
+
+    @Test
+    fun formatBytesCapsAtTerabytesAndHandlesLongMax() {
+        assertEquals("1023.0 KB", Formatters.formatBytes(1023L * 1024))
+        assertEquals("8388608.0 TB", Formatters.formatBytes(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun formatsEpochBoundaryAndNegativeMillis() {
+        assertEquals("1970-01-01", Formatters.formatDate(1_000L, ZoneId.of("UTC")))
+        assertEquals("1970-01-01 00:00", Formatters.formatDateTime(1_000L, ZoneId.of("UTC")))
+        assertEquals("未知", Formatters.formatDateTime(0L))
+        assertEquals("未知", Formatters.formatDate(0L))
+    }
+
+    @Test
+    fun percentAndRatioHandleNegativeAndExtremeInputs() {
+        assertEquals(0, Formatters.percent(-5, 100))
+        assertEquals(0, Formatters.percent(5, -1))
+        assertEquals(0, Formatters.percent(0, 0))
+        assertEquals(100, Formatters.percent(Long.MAX_VALUE, Long.MAX_VALUE))
+        assertEquals(0f, Formatters.ratio(-1, 10))
+        assertEquals(0f, Formatters.ratio(10, -1))
+        assertEquals(1f, Formatters.ratio(Long.MAX_VALUE, Long.MAX_VALUE))
+    }
+
+    @Test
+    fun formatCountHandlesBoundariesAndNegatives() {
+        assertEquals("-1", Formatters.formatCount(-1))
+        assertEquals("0", Formatters.formatCount(0))
+        assertEquals("9999", Formatters.formatCount(9_999))
+        assertEquals("1.0 万", Formatters.formatCount(10_000))
+        assertEquals("12.3 万", Formatters.formatCount(123_456))
     }
 
     @Test

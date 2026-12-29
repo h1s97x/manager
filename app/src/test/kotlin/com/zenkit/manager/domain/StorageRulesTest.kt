@@ -114,4 +114,67 @@ class StorageRulesTest {
         assertEquals(listOf("b.jpg", "a.jpg"), groups[0].files.map { it.name })
         assertEquals("Pictures", groups[1].directory.name)
     }
+
+    @Test
+    fun normalizesBackslashesAndTrailingSlashes() {
+        assertEquals("a/b/c", StorageRules.normalizePath("a\\b\\c/"))
+        assertEquals(root, StorageRules.normalizePath("$root//"))
+        assertEquals("DCIM/a.jpg", StorageRules.relativeTo("/storage/emulated/0/", "/storage/emulated/0/DCIM/a.jpg"))
+    }
+
+    @Test
+    fun classifyTrimsWhitespaceAndHandlesHiddenAndMultiExtension() {
+        assertEquals(StorageCategory.IMAGES, StorageRules.classify(" photo.JPG "))
+        assertEquals(StorageCategory.DOCUMENTS, StorageRules.classify("A.B.PDF"))
+        assertEquals(StorageCategory.OTHER, StorageRules.classify(".jpg"))
+        assertEquals(StorageCategory.OTHER, StorageRules.classify("archive.tar.gz"))
+    }
+
+    @Test
+    fun protectsCaseInsensitiveTopLevelButNotSimilarNames() {
+        assertTrue(StorageRules.isProtectedTopLevel("ANDROID"))
+        assertTrue(StorageRules.isProtectedTopLevel(".Android_Secure"))
+        assertTrue(StorageRules.isProtectedTopLevel(".android_secure_backup"))
+        assertFalse(StorageRules.isProtectedTopLevel("Androidx"))
+        assertTrue(StorageRules.isCacheDirName("CACHE"))
+        assertTrue(StorageRules.isCacheDirName("Temp"))
+        assertFalse(StorageRules.isCacheDirName("Temporary"))
+        assertNull(StorageRules.scanSkipReason(root, "$root/Androidx/a.txt"))
+        assertNull(StorageRules.scanSkipReason(root, "$root/a.txt"))
+    }
+
+    @Test
+    fun summarizeEmptyListReturnsZeroForEveryCategory() {
+        val summaries = StorageRules.summarize(emptyList())
+        assertEquals(StorageCategory.entries, summaries.map { it.category })
+        assertTrue(summaries.all { it.sizeBytes == 0L && it.fileCount == 0 })
+    }
+
+    @Test
+    fun largeFilesTieBreaksByNameAndHandlesEmptyList() {
+        assertTrue(StorageRules.largeFiles(emptyList()).isEmpty())
+        val files = listOf(
+            file("$root/b.bin", 500),
+            file("$root/A.bin", 500),
+            file("$root/c.bin", 499),
+        )
+        val large = StorageRules.largeFiles(files, threshold = 500)
+        assertEquals(listOf("A.bin", "b.bin"), large.map { it.name })
+    }
+
+    @Test
+    fun groupByDirectorySortsByTotalThenPathAndUsesLatestModified() {
+        val files = listOf(
+            FileRecord("$root/Pictures/a.jpg", "a.jpg", 100, 10L, StorageCategory.IMAGES),
+            FileRecord("$root/DCIM/b.jpg", "b.jpg", 100, 30L, StorageCategory.IMAGES),
+            FileRecord("$root/DCIM/c.jpg", "c.jpg", 50, 20L, StorageCategory.IMAGES),
+            FileRecord("$root/root.jpg", "root.jpg", 10, 5L, StorageCategory.IMAGES),
+        )
+        val groups = StorageRules.groupByDirectory(files, root)
+        assertEquals(listOf("$root/DCIM", "$root/Pictures", root), groups.map { it.directory.path })
+        assertEquals(150, groups[0].totalBytes)
+        assertEquals(30L, groups[0].directory.lastModified)
+        assertEquals(5L, groups[2].directory.lastModified)
+        assertEquals(listOf("b.jpg", "c.jpg"), groups[0].files.map { it.name })
+    }
 }

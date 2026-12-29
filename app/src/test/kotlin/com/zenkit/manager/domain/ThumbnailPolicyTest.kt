@@ -63,4 +63,37 @@ class ThumbnailPolicyTest {
         assertFalse(ThumbnailPolicy.shouldDecode(-10, 100))
         assertFalse(ThumbnailPolicy.shouldDecode(ThumbnailPolicy.MAX_SOURCE_SIDE_PX + 1, 100))
     }
+
+    @Test
+    fun supportsReturnsTrueOnlyForImagesAndVideos() {
+        StorageCategory.entries.forEach { category ->
+            val expected = category == StorageCategory.IMAGES || category == StorageCategory.VIDEOS
+            assertEquals(expected, ThumbnailPolicy.supports(category), "分类：$category")
+        }
+    }
+
+    @Test
+    fun sampleSizeRespectsExactBoundariesAndShortSides() {
+        assertEquals(2, ThumbnailPolicy.sampleSize(256, 256))
+        assertEquals(1, ThumbnailPolicy.sampleSize(255, 256))
+        assertEquals(4, ThumbnailPolicy.sampleSize(512, 512))
+        // 任一边采样后低于请求尺寸就停止降采样
+        assertEquals(1, ThumbnailPolicy.sampleSize(4000, 200))
+        assertEquals(1, ThumbnailPolicy.sampleSize(200, 4000))
+    }
+
+    @Test
+    fun sampleSizeHandlesRequestLargerThanSourceOrNegative() {
+        assertEquals(1, ThumbnailPolicy.sampleSize(100, 100, requestSizePx = 128))
+        assertEquals(1, ThumbnailPolicy.sampleSize(4000, 3000, requestSizePx = -8))
+    }
+
+    @Test
+    fun shouldDecodeAcceptsExactMaxSidesAndRejectsEitherOversize() {
+        val max = ThumbnailPolicy.MAX_SOURCE_SIDE_PX
+        assertTrue(ThumbnailPolicy.shouldDecode(max, max))
+        assertTrue(ThumbnailPolicy.shouldDecode(1, max))
+        assertFalse(ThumbnailPolicy.shouldDecode(max, max + 1))
+        assertFalse(ThumbnailPolicy.shouldDecode(1, 0))
+    }
 }

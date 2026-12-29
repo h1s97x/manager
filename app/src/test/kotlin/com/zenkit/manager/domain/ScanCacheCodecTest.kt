@@ -142,4 +142,80 @@ class ScanCacheCodecTest {
             decoded.files,
         )
     }
+
+    @Test
+    fun decodeAcceptsCrlfAndLastMetaWins() {
+        val raw = listOf(
+            "v1\r",
+            "file\t/f\tf\t2\t3\tVIDEOS\r",
+            "meta\t/first\t10\t1\tfalse\t100\t0\r",
+            "meta\t/second\t20\t2\ttrue\t200\t1\r",
+        ).joinToString("\n")
+        val decoded = ScanCacheCodec.decode(raw)!!
+        assertEquals("/second", decoded.rootPath)
+        assertEquals(20L, decoded.totalBytes)
+        assertEquals(2, decoded.totalFiles)
+        assertTrue(decoded.truncated)
+        assertEquals(1, decoded.unreadableDirs)
+        assertEquals(1, decoded.files.size)
+    }
+
+    @Test
+    fun decodeRejectsInvalidFlagsAndFieldValues() {
+        val badLines = listOf(
+            "meta\t/x\t1\t1\tTRUE\t1\t0",
+            "meta\t/x\t1\t1\tfalse\tabc\t0",
+            "meta\t/x\t1\t1\tfalse\t1",
+            "cat\tIMAGES\t-1\t1",
+            "cat\tIMAGES\t1\t-1",
+            "large\t\tp\t1\t1\tIMAGES",
+            "large\t/p\tp\t1\tabc\tIMAGES",
+            "empty\t\tname",
+            "cache\t\tc\t1\t1\ttrue\tfalse",
+            "cache\t/c\tc\t1\t1\ttrue\tmaybe",
+            "cache\t/c\tc\t1\t-1\ttrue\tfalse",
+            "file\t\tf\t1\t1\tIMAGES",
+            "file\t/f\tf\t1\t1",
+        )
+        badLines.forEach { line ->
+            val decoded = ScanCacheCodec.decode("v1\n$line") ?: return@forEach
+            assertTrue(
+                decoded.categories.isEmpty() && decoded.largeFiles.isEmpty() &&
+                    decoded.emptyDirs.isEmpty() && decoded.cacheDirs.isEmpty() && decoded.files.isEmpty(),
+                "应跳过非法行：$line",
+            )
+        }
+        assertNull(ScanCacheCodec.decode("v1\nmeta\t/x\t1\t1\tTRUE\t1\t0"))
+    }
+
+    @Test
+    fun decodeAcceptsNegativeTimestamps() {
+        val raw = listOf(
+            "v1",
+            "meta\t/x\t0\t0\tfalse\t-5\t0",
+            "file\t/f\tf\t0\t-1\tOTHER",
+        ).joinToString("\n")
+        val decoded = ScanCacheCodec.decode(raw)!!
+        assertEquals(-5L, decoded.scannedAtMillis)
+        assertEquals(-1L, decoded.files.single().lastModified)
+    }
+
+    @Test
+    fun encodeEscapesRootPathWithSpecialCharacters() {
+        val root = "/storage/weird\troot\\name\nline"
+        val result = StorageScanResult(
+            rootPath = root,
+            totalBytes = 1L,
+            totalFiles = 0,
+            categories = emptyList(),
+            largeFiles = emptyList(),
+            emptyDirs = emptyList(),
+            cacheDirs = emptyList(),
+            truncated = false,
+            scannedAtMillis = 1L,
+        )
+        val encoded = ScanCacheCodec.encode(result)
+        assertEquals(root, ScanCacheCodec.decode(encoded)?.rootPath)
+        assertEquals(result, ScanCacheCodec.decode(encoded))
+    }
 }

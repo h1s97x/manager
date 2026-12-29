@@ -91,4 +91,57 @@ class CleanupHistoryTest {
         assertEquals(0L, stats.totalFreedBytes)
         assertNull(stats.lastCleanupAtMillis)
     }
+
+    @Test
+    fun encodeEmptyReturnsVersionOnlyAndCapsAtLimit() {
+        assertEquals("v1", CleanupHistoryCodec.encode(emptyList()))
+        val records = (1..25).map { record(at = it.toLong()) }
+        val lines = CleanupHistoryCodec.encode(records).split('\n')
+        assertEquals(CleanupHistoryCodec.MAX_RECORDS + 1, lines.size)
+        assertEquals("v1", lines.first())
+    }
+
+    @Test
+    fun decodeCapsOverLimitAndHandlesCrlfAndWhitespace() {
+        val raw = buildString {
+            append("v1\r\n")
+            append("  \r\n")
+            repeat(25) { append("CACHE|${it + 1}|1|1\r\n") }
+            append(" FILE_DELETE|999|1|2 \n")
+        }
+        val decoded = CleanupHistoryCodec.decode(raw)
+        assertEquals(CleanupHistoryCodec.MAX_RECORDS, decoded.size)
+        assertEquals(1L, decoded.first().timestampMillis)
+        assertEquals(CleanupKind.CACHE, decoded.first().kind)
+    }
+
+    @Test
+    fun appendHonorsCustomLimitAndNonPositiveLimit() {
+        val existing = listOf(record(at = 1L), record(at = 2L))
+        val newest = record(at = 9L, removed = 3, freed = 99L)
+        assertEquals(listOf(newest, existing[0]), CleanupHistoryCodec.append(existing, newest, maxRecords = 2))
+        assertTrue(CleanupHistoryCodec.append(existing, newest, maxRecords = -1).isEmpty())
+        assertEquals(listOf(newest), CleanupHistoryCodec.append(emptyList(), newest, maxRecords = 1))
+    }
+
+    @Test
+    fun decodeRejectsNegativeValuesAndExtraFields() {
+        val raw = listOf(
+            "v1",
+            "CACHE|1|1|-1",
+            "CACHE|1|-1|1",
+            "CACHE|1|1|1|extra",
+            "CACHE|1|1",
+            "CACHE||1|1",
+        ).joinToString("\n")
+        assertTrue(CleanupHistoryCodec.decode(raw).isEmpty())
+    }
+
+    @Test
+    fun roundTripsAllKindsIncludingZeroValues() {
+        val records = CleanupKind.entries.mapIndexed { index, kind ->
+            record(kind, at = (index + 1) * 100L, removed = index, freed = 0L)
+        }
+        assertEquals(records, CleanupHistoryCodec.decode(CleanupHistoryCodec.encode(records)))
+    }
 }

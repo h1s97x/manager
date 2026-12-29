@@ -36,6 +36,18 @@ class PermissionPolicyTest {
         assertFalse(PermissionPolicy.isGranted(30, false, true))
         assertTrue(PermissionPolicy.isGranted(29, false, true))
     }
+
+    @Test
+    fun handlesApiBoundaryAndBothGrantsMissing() {
+        assertEquals(30, PermissionPolicy.ALL_FILES_MIN_API)
+        assertEquals(StorageAccessMode.ALL_FILES, PermissionPolicy.requiredModeForApi(30))
+        assertEquals(StorageAccessMode.LEGACY, PermissionPolicy.requiredModeForApi(29))
+        assertTrue(PermissionPolicy.usesLegacyRuntimePermission(26))
+        assertFalse(PermissionPolicy.isGranted(36, false, false))
+        assertFalse(PermissionPolicy.isGranted(26, false, false))
+        assertEquals(StorageAccessMode.NONE, PermissionPolicy.currentMode(36, false, false))
+        assertEquals(StorageAccessMode.LEGACY, PermissionPolicy.currentMode(26, true, true))
+    }
 }
 
 class SettingsCodecTest {
@@ -63,6 +75,19 @@ class SettingsCodecTest {
     fun toleratesUnknownFieldsAndCase() {
         assertEquals(ManagerSettings(ThemeMode.LIGHT), SettingsCodec.decode("v1;theme=light;future=1"))
         assertEquals(ManagerSettings(ThemeMode.DARK), SettingsCodec.decode("v2;other=x;theme=Dark"))
+    }
+
+    @Test
+    fun lastThemeFieldWinsAndWhitespaceIsTrimmed() {
+        assertEquals(ManagerSettings(ThemeMode.DARK), SettingsCodec.decode("v1; theme = LIGHT ; theme = DARK "))
+        assertEquals(ManagerSettings(ThemeMode.LIGHT), SettingsCodec.decode("v1;theme=DARK;theme=LIGHT"))
+        assertEquals("v1;theme=SYSTEM", SettingsCodec.encode(ManagerSettings()))
+    }
+
+    @Test
+    fun ignoresUnknownKeysAndMalformedSegments() {
+        assertEquals(ManagerSettings(), SettingsCodec.decode("v1;Theme=DARK;theme"))
+        assertEquals(ManagerSettings(ThemeMode.DARK), SettingsCodec.decode("v1;=x;theme=DARK;future"))
     }
 }
 
@@ -113,5 +138,23 @@ class DeviceModelsTest {
         assertTrue(empty.hasPercent)
         assertEquals("0%", empty.percentText)
         assertEquals(0f, empty.progress)
+    }
+
+    @Test
+    fun storageAndMemoryClampWhenAvailableExceedsTotal() {
+        val memory = MemoryStatus(totalBytes = 500, availableBytes = 900)
+        assertEquals(0, memory.usedBytes)
+        assertEquals(0f, memory.usedRatio)
+        assertEquals(0, memory.usedPercent)
+        val zeroStorage = DeviceStorageStatus(totalBytes = 0, availableBytes = 0)
+        assertEquals(0, zeroStorage.usedBytes)
+        assertEquals(0, zeroStorage.usedPercent)
+    }
+
+    @Test
+    fun batteryStatesHaveDistinctLabels() {
+        val labels = BatteryState.entries.map { it.label }
+        assertTrue(labels.all { it.isNotBlank() })
+        assertEquals(labels.size, labels.toSet().size)
     }
 }

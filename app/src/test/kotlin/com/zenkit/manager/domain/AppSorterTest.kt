@@ -74,5 +74,65 @@ class AppSorterTest {
         assertFailsWith<IllegalArgumentException> {
             AppSize(totalBytes = -1, apkBytes = 0, dataBytes = 0, cacheBytes = 0, exact = true)
         }
+        assertFailsWith<IllegalArgumentException> {
+            AppSize(totalBytes = 0, apkBytes = -1, dataBytes = 0, cacheBytes = 0, exact = true)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            AppSize(totalBytes = 0, apkBytes = 0, dataBytes = -1, cacheBytes = 0, exact = true)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            AppSize(totalBytes = 0, apkBytes = 0, dataBytes = 0, cacheBytes = -1, exact = true)
+        }
+    }
+
+    @Test
+    fun apkOnlyPopulatesFieldsAndMarksNotExact() {
+        val size = AppSize.apkOnly(2048)
+        assertEquals(2048, size.totalBytes)
+        assertEquals(2048, size.apkBytes)
+        assertEquals(0, size.dataBytes)
+        assertEquals(0, size.cacheBytes)
+        assertTrue(!size.exact)
+    }
+
+    @Test
+    fun emptyInputReturnsEmptyForAllSortsAndFilters() {
+        AppSort.entries.forEach { sort ->
+            AppFilter.entries.forEach { filter ->
+                assertTrue(AppSorter.apply(emptyList(), sort, filter).isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun tieBreaksByPackageNameWhenLabelsAndSizesMatch() {
+        val apps = listOf(
+            app("com.z", "Same", 100, 10),
+            app("com.a", "Same", 100, 10),
+            app("com.m", "same", 100, 10),
+        )
+        assertEquals(
+            listOf("com.a", "com.m", "com.z"),
+            AppSorter.apply(apps, AppSort.SIZE_DESC, AppFilter.ALL).map { it.packageName },
+        )
+        assertEquals(
+            listOf("com.a", "com.m", "com.z"),
+            AppSorter.apply(apps, AppSort.NAME, AppFilter.ALL).map { it.packageName },
+        )
+        assertEquals(
+            listOf("com.a", "com.m", "com.z"),
+            AppSorter.apply(apps, AppSort.INSTALL_TIME_DESC, AppFilter.ALL).map { it.packageName },
+        )
+    }
+
+    @Test
+    fun filtersCombineWithEverySort() {
+        AppSort.entries.forEach { sort ->
+            val user = AppSorter.apply(sample, sort, AppFilter.USER)
+            assertEquals(3, user.size)
+            assertTrue(user.none { it.isSystem })
+            val system = AppSorter.apply(sample, sort, AppFilter.SYSTEM)
+            assertEquals(listOf("com.b"), system.map { it.packageName })
+        }
     }
 }

@@ -15,6 +15,7 @@ import com.zenkit.manager.domain.model.BatteryStatus
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
 import com.zenkit.manager.domain.model.CleanResult
+import com.zenkit.manager.domain.model.CleanupHistoryCodec
 import com.zenkit.manager.domain.model.CleanupHistoryStore
 import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.CleanupRecord
@@ -56,9 +57,11 @@ class ManagerViewModelTest {
         var stored: List<CleanupRecord> = emptyList(),
     ) : CleanupHistoryStore {
         var saveCount = 0
+        var failSave = false
         override suspend fun load(): List<CleanupRecord> = stored
         override suspend fun save(records: List<CleanupRecord>) {
             saveCount += 1
+            if (failSave) error("写入失败")
             stored = records
         }
     }
@@ -639,5 +642,128 @@ class ManagerViewModelTest {
         // 已为空时不重复写入
         f.viewModel.clearCleanupHistory()
         assertEquals(1, f.history.saveCount)
+    }
+
+    @Test
+    fun refreshAppsSuccessUpdatesOverviewAndClearsError() {
+        val f = fixture()
+        f.apps.failure = IllegalStateException("读取失败")
+        f.viewModel.refreshApps()
+        assertEquals("读取失败", f.viewModel.state.value.apps.error)
+
+        f.apps.failure = null
+        f.apps.result = AppLoadResult(
+            apps = listOf(app("com.solo.user", "唯一应用", 120L, exact = false)),
+            exactSizes = false,
+        )
+        f.viewModel.refreshApps()
+        val state = f.viewModel.state.value
+        assertNull(state.apps.error)
+        assertFalse(state.apps.loading)
+        assertFalse(state.apps.exactSizes)
+        assertEquals(listOf("com.solo.user"), state.apps.apps.map { it.packageName })
+        val overview = state.overview.overview!!
+        assertEquals(1, overview.installedAppCount)
+        assertEquals(1, overview.userAppCount)
+        assertFalse(overview.exactAppSizes)
+    }
+
+    @Test
+    fun deleteFileThrownErrorKeepsRouteAndShowsError() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.openRoute(ManagerRoute.FileDetail(sampleFile))
+        f.cleaner.failure = IllegalStateException("磁盘错误")
+        f.viewModel.deleteFile(sampleFile)
+        val state = f.viewModel.state.value
+        assertEquals(ManagerRoute.FileDetail(sampleFile), state.route)
+        assertFalse(state.cleaning)
+        assertEquals("删除失败：磁盘错误", state.message?.text)
+        assertTrue(state.message!!.isError)
+        assertTrue(state.cleanupHistory.isEmpty())
+    }
+
+    @Test
+    fun cleanEmptyDirsOnlyFailuresShowsErrorAndDoesNotRescan() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.cleaner.emptyResult = CleanResult(0, 0L, listOf("目录被占用"))
+        val before = f.scanner.calls
+        f.viewModel.cleanEmptyDirs()
+        val state = f.viewModel.state.value
+        assertEquals("清理失败：目录被占用", state.message?.text)
+        assertTrue(state.message!!.isError)
+        assertEquals(before, f.scanner.calls)
+        assertTrue(state.cleanupHistory.isEmpty())
+    }
+
+    @Test
+    fun cleanCacheReportsPartialFailuresAndIgnoresEmptyTargets() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.cleaner.cacheResult = CleanResult(2, 2048L, listOf("部分文件被占用"))
+        f.viewModel.cleanCache()
+        val message = f.viewModel.state.value.message
+        assertNotNull(message)
+        assertEquals("已清理 2 项缓存，释放 2.0 KB，1 项未处理", message.text)
+        assertFalse(message.isError)
+        assertEquals(1, f.viewModel.state.value.cleanupHistory.size)
+
+        val emptyTargets = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        emptyTargets.scanner.result = sampleScan.copy(cacheDirs = emptyList())
+        emptyTargets.viewModel.startScan()
+        emptyTargets.viewModel.cleanCache()
+        assertEquals(0, emptyTargets.cleaner.cacheCalls)
+        assertNull(emptyTargets.viewModel.state.value.message)
+    }
+
+    @Test
+    fun recordCleanupCapsHistoryAtMaxRecords() {
+        val existing = (1..CleanupHistoryCodec.MAX_RECORDS).map { index ->
+            CleanupRecord(CleanupKind.CACHE, index.toLong(), 1, 1L)
+        }
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialHistory = existing)
+        f.viewModel.startScan()
+        f.viewModel.deleteFile(sampleFile)
+        val history = f.viewModel.state.value.cleanupHistory
+        assertEquals(CleanupHistoryCodec.MAX_RECORDS, history.size)
+        assertEquals(CleanupKind.FILE_DELETE, history.first().kind)
+        assertEquals(history, f.history.stored)
+    }
+
+    @Test
+    fun clearCleanupHistoryFailureShowsError() {
+        val existing = CleanupRecord(CleanupKind.CACHE, 1_000L, 1, 10L)
+        val f = fixture(initialHistory = listOf(existing))
+        f.history.failSave = true
+        f.viewModel.clearCleanupHistory()
+        val state = f.viewModel.state.value
+        assertTrue(state.cleanupHistory.isEmpty())
+        assertEquals("清理记录保存失败：写入失败", state.message?.text)
+        assertTrue(state.message!!.isError)
+    }
+
+    @Test
+    fun selectAppsTabReloadsWhenListEmpty() {
+        val f = fixture(appList = emptyList())
+        assertTrue(f.viewModel.state.value.apps.apps.isEmpty())
+        f.apps.result = AppLoadResult(listOf(app("com.new", "新应用", 10L)), true)
+        f.viewModel.selectTab(ManagerTab.APPS)
+        assertEquals(listOf("com.new"), f.viewModel.state.value.apps.apps.map { it.packageName })
+    }
+
+    @Test
+    fun onResumeAfterGrantScansEvenWhenCacheWasLoaded() {
+        val f = fixture(initialMode = StorageAccessMode.NONE, initialCached = sampleScan)
+        assertTrue(f.viewModel.state.value.scan.fromCache)
+        f.viewModel.selectTab(ManagerTab.STORAGE)
+        assertEquals(0, f.scanner.calls)
+        f.access.mode = StorageAccessMode.ALL_FILES
+        f.viewModel.onResume()
+        val scan = f.viewModel.state.value.scan
+        assertEquals(1, f.scanner.calls)
+        assertFalse(scan.fromCache)
+        assertFalse(scan.scanning)
+        assertEquals(1, f.cache.saveCount)
     }
 }
