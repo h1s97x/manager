@@ -1,15 +1,19 @@
 package com.zenkit.manager.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,10 +45,17 @@ import com.zenkit.manager.ui.components.ManagerCard
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.PrimaryButton
 import com.zenkit.manager.ui.components.SecondaryButton
+import com.zenkit.manager.ui.components.SkeletonList
+import com.zenkit.manager.ui.components.StatusPill
 import com.zenkit.manager.ui.components.VerticalDivider
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
+import com.zenkit.manager.ui.theme.ManagerIcon
+import com.zenkit.manager.ui.theme.ManagerShapes
+import com.zenkit.manager.ui.theme.ManagerTone
 import com.zenkit.manager.ui.theme.staggeredEntrance
+import com.zenkit.manager.ui.theme.successTone
+import com.zenkit.manager.ui.theme.warningTone
 
 @Composable
 fun AppDetailScreen(
@@ -66,13 +79,19 @@ fun AppDetailScreen(
             onBack = viewModel::closeRoute,
         )
         if (app == null) {
-            EmptyState(
-                glyph = ManagerGlyph.APPS,
-                title = if (state.apps.loading) "正在读取应用信息…" else "应用不存在或已卸载",
-                message = if (state.apps.loading) "请稍候。" else "该应用可能已被卸载，或应用列表尚未刷新。",
-                actionText = "返回应用列表",
-                onAction = viewModel::closeRoute,
-            )
+            if (state.apps.loading) {
+                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    SkeletonList(rows = 4, modifier = Modifier.staggeredEntrance(0))
+                }
+            } else {
+                EmptyState(
+                    glyph = ManagerGlyph.APPS,
+                    title = "应用不存在或已卸载",
+                    message = "该应用可能已被卸载，或应用列表尚未刷新。",
+                    actionText = "返回应用列表",
+                    onAction = viewModel::closeRoute,
+                )
+            }
         } else {
             Column(
                 modifier = Modifier.padding(horizontal = 20.dp),
@@ -100,24 +119,20 @@ fun AppDetailScreen(
 
                 ManagerCard(modifier = Modifier.staggeredEntrance(2)) {
                     Column {
-                        Text(
-                            text = "基本信息",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        CardHeading(glyph = ManagerGlyph.INFO, title = "基本信息")
                         Spacer(Modifier.height(6.dp))
                         AppInfoRow(label = "应用包名", value = app.packageName)
-                        VerticalDivider()
+                        VerticalDivider(inset = 2.dp)
                         AppInfoRow(label = "版本名称", value = app.versionName)
-                        VerticalDivider()
+                        VerticalDivider(inset = 2.dp)
                         AppInfoRow(label = "目标版本", value = "Android ${apiToAndroidVersion(app.targetSdk)}（API ${app.targetSdk}）")
-                        VerticalDivider()
+                        VerticalDivider(inset = 2.dp)
                         AppInfoRow(label = "最低版本", value = "Android ${apiToAndroidVersion(app.minSdk)}（API ${app.minSdk}）")
-                        VerticalDivider()
+                        VerticalDivider(inset = 2.dp)
                         AppInfoRow(label = "安装时间", value = Formatters.formatDateTime(app.firstInstallTime))
-                        VerticalDivider()
+                        VerticalDivider(inset = 2.dp)
                         AppInfoRow(label = "更新时间", value = Formatters.formatDateTime(app.lastUpdateTime))
-                        VerticalDivider()
+                        VerticalDivider(inset = 2.dp)
                         AppInfoRow(
                             label = "应用来源",
                             value = if (app.isSystem) "系统应用" else "用户安装",
@@ -128,18 +143,18 @@ fun AppDetailScreen(
                 if (app.size.exact) {
                     ManagerCard(modifier = Modifier.staggeredEntrance(3)) {
                         Column {
-                            Text(
-                                text = "存储占用明细",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                            CardHeading(
+                                glyph = ManagerGlyph.STORAGE,
+                                title = "存储占用明细",
+                                tone = successTone(palette),
                             )
                             Spacer(Modifier.height(6.dp))
                             AppInfoRow(label = "安装包", value = Formatters.formatBytes(app.size.apkBytes))
-                            VerticalDivider()
+                            VerticalDivider(inset = 2.dp)
                             AppInfoRow(label = "应用数据", value = Formatters.formatBytes(app.size.dataBytes))
-                            VerticalDivider()
+                            VerticalDivider(inset = 2.dp)
                             AppInfoRow(label = "其中缓存", value = Formatters.formatBytes(app.size.cacheBytes))
-                            VerticalDivider()
+                            VerticalDivider(inset = 2.dp)
                             AppInfoRow(
                                 label = "合计",
                                 value = Formatters.formatBytes(app.size.totalBytes),
@@ -203,22 +218,70 @@ fun AppDetailScreen(
 }
 
 @Composable
+private fun CardHeading(
+    glyph: ManagerGlyph,
+    title: String,
+    tone: ManagerTone? = null,
+) {
+    val palette = LocalManagerColors.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (tone != null) {
+            IconBadge(glyph = glyph, tone = tone, size = 30.dp, iconSize = 16.dp)
+        } else {
+            IconBadge(glyph = glyph, tint = palette.accent, size = 30.dp, iconSize = 16.dp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.text,
+        )
+    }
+}
+
+/** 应用详情头部：柔和品牌色渐变底 + 应用图标、名称、标签与总占用。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun AppHeroCard(
     app: InstalledAppInfo,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalManagerColors.current
-    ManagerCard(modifier = modifier) {
+    val shape = ManagerShapes.Panel
+    val tone = ManagerTone(palette.accentSoft, palette.onAccentSoft)
+    val tagTone = ManagerTone(palette.surface.copy(alpha = 0.62f), palette.onAccentSoft)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    0f to palette.accentSoft,
+                    1f to lerp(palette.accentSoft, palette.onAccentSoft, 0.16f),
+                ),
+            )
+            .border(1.dp, tone.foreground.copy(alpha = 0.10f), shape)
+            .padding(20.dp),
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            AppIcon(packageName = app.packageName, label = app.label, size = 72.dp)
+            Box(
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(palette.surface.copy(alpha = 0.64f))
+                    .border(1.dp, tone.foreground.copy(alpha = 0.10f), RoundedCornerShape(26.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIcon(packageName = app.packageName, label = app.label, size = 68.dp)
+            }
             Spacer(Modifier.height(12.dp))
             Text(
                 text = app.label,
                 style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.text,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -227,27 +290,27 @@ private fun AppHeroCard(
             Text(
                 text = app.packageName,
                 style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
+                color = palette.text.copy(alpha = 0.64f),
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(8.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Spacer(Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                HeroTag(text = if (app.isSystem) "系统应用" else "用户应用")
-                HeroTag(text = "版本 ${app.versionName}")
-                HeroTag(text = "目标 SDK ${app.targetSdk}")
+                StatusPill(text = if (app.isSystem) "系统应用" else "用户应用", tone = tagTone)
+                StatusPill(text = "版本 ${app.versionName}", tone = tagTone)
+                StatusPill(text = "目标 SDK ${app.targetSdk}", tone = tagTone)
             }
             Spacer(Modifier.height(14.dp))
             Text(
                 text = Formatters.formatBytes(app.size.totalBytes),
                 style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.text,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = if (app.size.exact) {
                     "安装包 ${Formatters.formatBytes(app.size.apkBytes)} · 数据 ${Formatters.formatBytes(app.size.dataBytes)} · 缓存 ${Formatters.formatBytes(app.size.cacheBytes)}"
@@ -255,28 +318,10 @@ private fun AppHeroCard(
                     "仅安装包体积估算（未包含数据与缓存）"
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
+                color = palette.text.copy(alpha = 0.64f),
                 textAlign = TextAlign.Center,
             )
         }
-    }
-}
-
-@Composable
-private fun HeroTag(text: String) {
-    val palette = LocalManagerColors.current
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(palette.surfaceAlt)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
     }
 }
 
@@ -302,7 +347,7 @@ private fun AppInfoRow(
         Text(
             text = value,
             style = if (emphasize) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.text,
             modifier = Modifier.weight(1f),
         )
     }

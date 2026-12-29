@@ -2,6 +2,7 @@ package com.zenkit.manager.ui.screen
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,18 +34,19 @@ import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
 import com.zenkit.manager.ui.components.EmptyState
 import com.zenkit.manager.ui.components.IconActionButton
-import com.zenkit.manager.ui.components.IconBadge
 import com.zenkit.manager.ui.components.InlineNotice
 import com.zenkit.manager.ui.components.ManagerCard
 import com.zenkit.manager.ui.components.ManagerChip
-import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.components.SectionHeader
+import com.zenkit.manager.ui.components.SkeletonList
+import com.zenkit.manager.ui.components.StatusPill
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
-import com.zenkit.manager.ui.theme.pressClickable
+import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.theme.staggeredEntrance
+import com.zenkit.manager.ui.theme.successTone
 
 @Composable
 fun AppsScreen(
@@ -54,6 +56,7 @@ fun AppsScreen(
     val palette = LocalManagerColors.current
     val apps = state.apps
     val visible = apps.visibleApps
+    val firstLoad = apps.loading && apps.apps.isEmpty()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -61,7 +64,12 @@ fun AppsScreen(
         item {
             ManagerTopBar(
                 title = "应用管理",
-                subtitle = "共 ${apps.apps.size} 个 · 第三方 ${apps.userCount} 个 · 系统 ${apps.systemCount} 个",
+                subtitle = if (firstLoad) {
+                    "正在读取已安装应用…"
+                } else {
+                    "共 ${apps.apps.size} 个 · 第三方 ${apps.userCount} 个 · 系统 ${apps.systemCount} 个"
+                },
+                large = true,
                 actions = {
                     IconActionButton(
                         glyph = ManagerGlyph.REFRESH,
@@ -77,45 +85,63 @@ fun AppsScreen(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ManagerCard(modifier = Modifier.staggeredEntrance(0)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(
-                            glyph = ManagerGlyph.APPS,
-                            tint = MaterialTheme.colorScheme.primary,
-                            size = 40.dp,
-                            iconSize = 21.dp,
+                ManagerCard(
+                    modifier = Modifier.staggeredEntrance(0),
+                    containerColor = palette.accentSoft,
+                    borderColor = palette.accent.copy(alpha = 0.14f),
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(palette.surface.copy(alpha = 0.62f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ManagerIcon(
+                                    glyph = ManagerGlyph.APPS,
+                                    size = 20.dp,
+                                    tint = palette.onAccentSoft,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "应用总占用",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = palette.onAccentSoft.copy(alpha = 0.72f),
+                                )
+                                Text(
+                                    text = if (firstLoad) "读取中…" else Formatters.formatBytes(apps.totalBytes),
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = palette.onAccentSoft,
+                                )
+                            }
+                            if (apps.loading) {
+                                CircularProgressIndicator(
+                                    color = palette.accent,
+                                    trackColor = palette.accent.copy(alpha = 0.18f),
+                                    strokeWidth = 2.5.dp,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = if (apps.exactSizes) {
+                                "大小包含安装包、数据与缓存（来自系统统计）"
+                            } else {
+                                "当前仅统计安装包体积，未包含应用数据与缓存"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.onAccentSoft.copy(alpha = 0.76f),
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "应用总占用",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.muted,
-                            )
-                            Text(
-                                text = if (apps.loading && apps.apps.isEmpty()) "读取中…" else Formatters.formatBytes(apps.totalBytes),
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        if (apps.loading) {
-                            CircularProgressIndicator(
-                                color = MaterialTheme.colorScheme.primary,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (apps.exactSizes) {
-                            "大小包含安装包、数据与缓存（来自系统统计）"
-                        } else {
-                            "当前仅统计安装包体积，未包含应用数据与缓存"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.muted,
-                    )
+                }
+
+                if (firstLoad) {
+                    SkeletonList(rows = 5, modifier = Modifier.staggeredEntrance(1))
                 }
 
                 if (!apps.exactSizes && !apps.loading && apps.apps.isNotEmpty()) {
@@ -137,7 +163,10 @@ fun AppsScreen(
                 }
 
                 if (apps.error != null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.staggeredEntrance(1),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         InlineNotice(
                             text = "应用列表读取失败：${apps.error}",
                             glyph = ManagerGlyph.WARNING,
@@ -192,53 +221,40 @@ fun AppsScreen(
 
                 SectionHeader(
                     title = "应用列表",
-                    subtitle = "当前显示 ${visible.size} 个",
+                    subtitle = if (firstLoad) "正在读取已安装应用…" else "当前显示 ${visible.size} 个",
                 )
             }
         }
 
-        if (apps.loading && apps.apps.isEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 36.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(26.dp),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "正在读取已安装应用…",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.muted,
+        if (!firstLoad) {
+            if (visible.isEmpty()) {
+                item {
+                    EmptyState(
+                        glyph = ManagerGlyph.APPS,
+                        title = if (apps.apps.isEmpty()) "未读取到应用" else "没有符合条件的应用",
+                        message = if (apps.apps.isEmpty()) {
+                            "未读取到已安装应用，可尝试重新读取。"
+                        } else {
+                            "当前筛选条件下没有应用，换个条件试试。"
+                        },
+                        actionText = if (apps.apps.isEmpty()) "重新读取" else null,
+                        onAction = if (apps.apps.isEmpty()) viewModel::refreshApps else null,
                     )
                 }
-            }
-        } else if (visible.isEmpty()) {
-            item {
-                EmptyState(
-                    glyph = ManagerGlyph.APPS,
-                    title = "暂无应用",
-                    message = if (apps.apps.isEmpty()) "未读取到已安装应用，可尝试刷新。" else "当前筛选条件下没有应用。",
-                )
-            }
-        } else {
-            itemsIndexed(
-                items = visible,
-                key = { _, item -> item.packageName },
-            ) { index, app ->
-                val rowModifier = if (index < 8) Modifier.staggeredEntrance(index) else Modifier
-                BoxedAppRow(
-                    app = app,
-                    modifier = rowModifier
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 10.dp),
-                    onClick = { viewModel.openRoute(ManagerRoute.AppDetail(app.packageName)) },
-                )
+            } else {
+                itemsIndexed(
+                    items = visible,
+                    key = { _, item -> item.packageName },
+                ) { index, app ->
+                    val rowModifier = if (index < 8) Modifier.staggeredEntrance(index) else Modifier
+                    BoxedAppRow(
+                        app = app,
+                        modifier = rowModifier
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 10.dp),
+                        onClick = { viewModel.openRoute(ManagerRoute.AppDetail(app.packageName)) },
+                    )
+                }
             }
         }
     }
@@ -273,7 +289,7 @@ fun AppRowContent(app: InstalledAppInfo) {
                 Text(
                     text = app.label,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = palette.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -305,14 +321,14 @@ fun AppRowContent(app: InstalledAppInfo) {
             Text(
                 text = Formatters.formatBytes(app.size.totalBytes),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.text,
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = if (app.size.exact) "精确" else "安装包估算",
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.muted,
-            )
+            Spacer(Modifier.height(3.dp))
+            if (app.size.exact) {
+                StatusPill(text = "精确", tone = successTone(palette))
+            } else {
+                StatusPill(text = "安装包估算")
+            }
         }
         Spacer(Modifier.width(2.dp))
         ManagerIcon(
@@ -325,15 +341,5 @@ fun AppRowContent(app: InstalledAppInfo) {
 
 @Composable
 fun SystemTag() {
-    val palette = LocalManagerColors.current
-    val shape = RoundedCornerShape(50)
-    Text(
-        text = "系统",
-        style = MaterialTheme.typography.labelSmall,
-        color = palette.muted,
-        modifier = Modifier
-            .clip(shape)
-            .background(palette.surfaceAlt)
-            .padding(horizontal = 7.dp, vertical = 2.dp),
-    )
+    StatusPill(text = "系统")
 }
