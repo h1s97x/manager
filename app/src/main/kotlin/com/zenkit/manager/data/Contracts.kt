@@ -39,5 +39,6 @@ interface StorageAccessController {
     fun openAllFilesSettings()
     fun openUsageAccessSettings()
     fun openAppDetails(packageName: String)
+    fun openNotificationSettings(packageName: String)
     fun openUninstall(packageName: String)
 }

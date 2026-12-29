@@ -25,6 +25,7 @@ enum class ManagerGlyph {
     HOME, STORAGE, APPS, SETTINGS, CHEVRON_RIGHT, BACK, TRASH, REFRESH, SHIELD, CHECK,
     WARNING, INFO, CLOCK, BATTERY, MEMORY, FOLDER, IMAGE, VIDEO, AUDIO, DOCUMENT,
     PACKAGE, OTHER, CLEAN, MOON, SUN, EXTERNAL, LOCK, CLOSE, SORT, USAGE, DEVICE,
+    NOTIFICATION,
 }
 
 @Composable
@@ -297,6 +298,19 @@ private fun DrawScope.drawGlyph(glyph: ManagerGlyph, color: Color) {
         ManagerGlyph.DEVICE -> {
             rect(6f, 2.8f, 12f, 18.4f, 2.8f)
             line(10.2f, 18f, 13.8f, 18f)
+        }
+        ManagerGlyph.NOTIFICATION -> {
+            path {
+                moveTo(6f, 16.5f); lineTo(6.5f, 10.5f)
+                cubicTo(6.5f, 6.5f, 9f, 4.2f, 12f, 4.2f)
+                cubicTo(15f, 4.2f, 17.5f, 6.5f, 17.5f, 10.5f)
+                lineTo(18f, 16.5f)
+            }
+            line(4.5f, 16.5f, 19.5f, 16.5f)
+            line(12f, 2.6f, 12f, 4.2f)
+            path {
+                moveTo(10f, 19.2f); cubicTo(10.6f, 20.3f, 13.4f, 20.3f, 14f, 19.2f)
+            }
         }
     }
 }

@@ -164,6 +164,10 @@ class ManagerViewModel(
         runCatching { storageAccess.openAppDetails(packageName) }
     }
 
+    fun openNotificationSettings(packageName: String) {
+        runCatching { storageAccess.openNotificationSettings(packageName) }
+    }
+
     fun uninstallApp(packageName: String) {
         runCatching { storageAccess.openUninstall(packageName) }
     }

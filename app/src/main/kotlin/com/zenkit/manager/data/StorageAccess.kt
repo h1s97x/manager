@@ -84,6 +84,14 @@ class StorageAccess(private val context: Context) : StorageAccessController {
         runCatching { context.startActivity(intent) }
     }
 
+    override fun openNotificationSettings(packageName: String) {
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+            .onFailure { openAppDetails(packageName) }
+    }
+
     override fun openUninstall(packageName: String) {
         val uri = Uri.parse("package:$packageName")
         val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, uri)

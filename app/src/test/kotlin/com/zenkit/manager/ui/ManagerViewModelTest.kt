@@ -75,6 +75,7 @@ class ManagerViewModelTest {
         override fun openAllFilesSettings() { opened += "all_files" }
         override fun openUsageAccessSettings() { opened += "usage" }
         override fun openAppDetails(packageName: String) { opened += "details:$packageName" }
+        override fun openNotificationSettings(packageName: String) { opened += "notifications:$packageName" }
         override fun openUninstall(packageName: String) { opened += "uninstall:$packageName" }
     }
 
@@ -466,9 +467,16 @@ class ManagerViewModelTest {
         f.viewModel.openAllFilesSettings()
         f.viewModel.openUsageAccessSettings()
         f.viewModel.openAppDetails("com.example.user")
+        f.viewModel.openNotificationSettings("com.example.user")
         f.viewModel.uninstallApp("com.example.user")
         assertEquals(
-            listOf("all_files", "usage", "details:com.example.user", "uninstall:com.example.user"),
+            listOf(
+                "all_files",
+                "usage",
+                "details:com.example.user",
+                "notifications:com.example.user",
+                "uninstall:com.example.user",
+            ),
             f.access.opened,
         )
     }

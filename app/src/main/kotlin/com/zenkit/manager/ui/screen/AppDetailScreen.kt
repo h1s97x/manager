@@ -174,6 +174,12 @@ fun AppDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         glyph = ManagerGlyph.EXTERNAL,
                     )
+                    SecondaryButton(
+                        text = "通知设置",
+                        onClick = { viewModel.openNotificationSettings(app.packageName) },
+                        modifier = Modifier.fillMaxWidth(),
+                        glyph = ManagerGlyph.NOTIFICATION,
+                    )
                     if (!app.isSystem) {
                         SecondaryButton(
                             text = "卸载应用",
