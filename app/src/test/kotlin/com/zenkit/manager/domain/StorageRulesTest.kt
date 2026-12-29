@@ -4,6 +4,7 @@ import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.SkippedReason
 import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageCategory
+import com.zenkit.manager.domain.model.StorageScanResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -207,5 +208,34 @@ class StorageRulesTest {
             limit = 1,
         )
         assertEquals("$root/dir1/same.bin", topWithPathTie.single().path)
+    }
+
+    @Test
+    fun filesInFiltersCategoryAndSortsBySizeThenNameIgnoringCase() {
+        val result = StorageScanResult(
+            rootPath = root,
+            totalBytes = 1100L,
+            totalFiles = 5,
+            categories = emptyList(),
+            largeFiles = emptyList(),
+            emptyDirs = emptyList(),
+            cacheDirs = emptyList(),
+            truncated = false,
+            scannedAtMillis = 1L,
+            files = listOf(
+                FileRecord("$root/b.JPG", "b.JPG", 100L, 1L, StorageCategory.IMAGES),
+                FileRecord("$root/a.jpg", "a.jpg", 100L, 1L, StorageCategory.IMAGES),
+                FileRecord("$root/big.jpg", "big.jpg", 300L, 1L, StorageCategory.IMAGES),
+                FileRecord("$root/v.mp4", "v.mp4", 500L, 1L, StorageCategory.VIDEOS),
+                FileRecord("$root/c.png", "c.png", 100L, 1L, StorageCategory.IMAGES),
+            ),
+        )
+        assertEquals(
+            listOf("big.jpg", "a.jpg", "b.JPG", "c.png"),
+            result.filesIn(StorageCategory.IMAGES).map { it.name },
+        )
+        assertEquals(listOf("v.mp4"), result.filesIn(StorageCategory.VIDEOS).map { it.name })
+        assertTrue(result.filesIn(StorageCategory.AUDIOS).isEmpty())
+        assertTrue(result.copy(files = emptyList()).filesIn(StorageCategory.IMAGES).isEmpty())
     }
 }
