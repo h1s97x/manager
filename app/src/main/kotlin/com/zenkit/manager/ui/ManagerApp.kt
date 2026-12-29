@@ -5,22 +5,17 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -35,9 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -51,10 +50,14 @@ import com.zenkit.manager.ui.screen.HomeScreen
 import com.zenkit.manager.ui.screen.SettingsScreen
 import com.zenkit.manager.ui.screen.StorageScreen
 import com.zenkit.manager.ui.theme.LocalManagerColors
+import com.zenkit.manager.ui.theme.ManagerBackdrop
 import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.theme.ManagerMotion
+import com.zenkit.manager.ui.theme.ManagerShapes
 import com.zenkit.manager.ui.theme.ManagerTheme
+import com.zenkit.manager.ui.theme.detailPushTransition
 import com.zenkit.manager.ui.theme.pressClickable
+import com.zenkit.manager.ui.theme.tabSwitchTransition
 
 @Composable
 fun ManagerApp(viewModel: ManagerViewModel) {
@@ -85,83 +88,81 @@ fun ManagerApp(viewModel: ManagerViewModel) {
         }
         BackHandler(enabled = state.route != null) { viewModel.closeRoute() }
 
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = {
-                SnackbarHost(
-                    hostState = snackbarHostState,
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                ) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        shape = RoundedCornerShape(16.dp),
-                        containerColor = if (message?.isError == true) palette.danger else MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = Color.White,
-                    )
-                }
-            },
-            bottomBar = {
-                if (state.route == null) {
-                    ManagerBottomBar(
-                        current = state.tab,
-                        onSelect = viewModel::selectTab,
-                    )
-                }
-            },
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                val route = state.route
-                if (route == null) {
-                    AnimatedContent(
-                        targetState = state.tab,
-                        transitionSpec = {
-                            val forward = targetState.ordinal > initialState.ordinal
-                            if (forward) {
-                                (slideInHorizontally(ManagerMotion.contentTween()) { it / 10 } + fadeIn(ManagerMotion.contentTween())) togetherWith
-                                    (slideOutHorizontally(ManagerMotion.contentTween()) { -it / 10 } + fadeOut(ManagerMotion.contentTween()))
+        ManagerBackdrop {
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentColor = palette.text,
+                snackbarHost = {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    ) { data ->
+                        val isError = message?.isError == true
+                        Snackbar(
+                            snackbarData = data,
+                            shape = ManagerShapes.Control,
+                            containerColor = if (isError) palette.danger else palette.snackbar,
+                            contentColor = if (isError) {
+                                if (palette.isDark) palette.background else Color.White
                             } else {
-                                (slideInHorizontally(ManagerMotion.contentTween()) { -it / 10 } + fadeIn(ManagerMotion.contentTween())) togetherWith
-                                    (slideOutHorizontally(ManagerMotion.contentTween()) { it / 10 } + fadeOut(ManagerMotion.contentTween()))
-                            }
-                        },
-                        label = "tab-content",
-                    ) { tab ->
-                        when (tab) {
-                            ManagerTab.HOME -> HomeScreen(state = state, viewModel = viewModel)
-                            ManagerTab.STORAGE -> StorageScreen(state = state, viewModel = viewModel)
-                            ManagerTab.APPS -> AppsScreen(state = state, viewModel = viewModel)
-                            ManagerTab.SETTINGS -> SettingsScreen(state = state, viewModel = viewModel)
-                        }
+                                palette.onSnackbar
+                            },
+                            actionColor = palette.snackbarAction,
+                            dismissActionContentColor = palette.onSnackbar.copy(alpha = 0.72f),
+                        )
                     }
-                } else {
-                    AnimatedContent(
-                        targetState = route,
-                        transitionSpec = {
-                            (slideInHorizontally(ManagerMotion.contentTween()) { it / 6 } + fadeIn(ManagerMotion.contentTween())) togetherWith
-                                (slideOutHorizontally(ManagerMotion.contentTween()) { it / 12 } + fadeOut(ManagerMotion.fastTween()))
-                        },
-                        label = "route-content",
-                    ) { current ->
-                        when (current) {
-                            is ManagerRoute.CategoryDetail -> CategoryDetailScreen(
-                                state = state,
-                                viewModel = viewModel,
-                                category = current.category,
-                            )
-                            is ManagerRoute.FileDetail -> FileDetailScreen(
-                                state = state,
-                                viewModel = viewModel,
-                                record = current.record,
-                            )
-                            is ManagerRoute.AppDetail -> AppDetailScreen(
-                                state = state,
-                                viewModel = viewModel,
-                                packageName = current.packageName,
-                            )
+                },
+                bottomBar = {
+                    if (state.route == null) {
+                        ManagerBottomBar(
+                            current = state.tab,
+                            onSelect = viewModel::selectTab,
+                        )
+                    }
+                },
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    val route = state.route
+                    if (route == null) {
+                        AnimatedContent(
+                            targetState = state.tab,
+                            transitionSpec = { tabSwitchTransition() },
+                            label = "tab-content",
+                        ) { tab ->
+                            when (tab) {
+                                ManagerTab.HOME -> HomeScreen(state = state, viewModel = viewModel)
+                                ManagerTab.STORAGE -> StorageScreen(state = state, viewModel = viewModel)
+                                ManagerTab.APPS -> AppsScreen(state = state, viewModel = viewModel)
+                                ManagerTab.SETTINGS -> SettingsScreen(state = state, viewModel = viewModel)
+                            }
+                        }
+                    } else {
+                        AnimatedContent(
+                            targetState = route,
+                            transitionSpec = { detailPushTransition() },
+                            label = "route-content",
+                        ) { current ->
+                            when (current) {
+                                is ManagerRoute.CategoryDetail -> CategoryDetailScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    category = current.category,
+                                )
+                                is ManagerRoute.FileDetail -> FileDetailScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    record = current.record,
+                                )
+                                is ManagerRoute.AppDetail -> AppDetailScreen(
+                                    state = state,
+                                    viewModel = viewModel,
+                                    packageName = current.packageName,
+                                )
+                            }
                         }
                     }
                 }
@@ -170,39 +171,43 @@ fun ManagerApp(viewModel: ManagerViewModel) {
     }
 }
 
+/** 悬浮胶囊底部导航：圆角面板 + 发丝描边，选中项为品牌色实心胶囊。 */
 @Composable
 private fun ManagerBottomBar(
     current: ManagerTab,
     onSelect: (ManagerTab) -> Unit,
 ) {
     val palette = LocalManagerColors.current
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.surfaceHigh)
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(palette.hairline),
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .shadow(
+                    elevation = 10.dp,
+                    shape = ManagerShapes.Panel,
+                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                    spotColor = Color.Black.copy(alpha = 0.18f),
+                )
+                .clip(ManagerShapes.Panel)
+                .background(palette.surfaceHigh)
+                .border(1.dp, palette.hairline, ManagerShapes.Panel)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ManagerTab.entries.forEach { tab ->
                 val selected = tab == current
                 val tint by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.primary else palette.muted,
+                    targetValue = if (selected) palette.onAccent else palette.muted,
                     animationSpec = ManagerMotion.fastTween(),
                     label = "tab-tint",
                 )
                 val pillColor by animateColorAsState(
-                    targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
+                    targetValue = if (selected) palette.accent else Color.Transparent,
                     animationSpec = ManagerMotion.fastTween(),
                     label = "tab-pill",
                 )
@@ -211,31 +216,34 @@ private fun ManagerBottomBar(
                     animationSpec = ManagerMotion.ContentSpring,
                     label = "tab-scale",
                 )
-                Column(
+                Row(
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 2.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(ManagerShapes.Pill)
                         .background(pillColor)
-                        .pressClickable(onClick = { onSelect(tab) })
-                        .padding(vertical = 7.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .pressClickable(role = Role.Tab, pressedScale = 0.92f, onClick = { onSelect(tab) })
+                        .semantics { this.selected = selected }
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ManagerIcon(
                         glyph = tab.glyph,
-                        size = 22.dp,
+                        size = 20.dp,
                         tint = tint,
                         modifier = Modifier.graphicsLayer {
                             scaleX = iconScale
                             scaleY = iconScale
                         },
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = tab.label,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelMedium,
                         color = tint,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
                     )
                 }
             }
