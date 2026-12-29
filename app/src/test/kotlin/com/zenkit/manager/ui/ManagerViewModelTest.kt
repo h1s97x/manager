@@ -43,9 +43,13 @@ import kotlin.test.assertTrue
 class ManagerViewModelTest {
 
     private class FakeSettingsStore(var stored: ManagerSettings = ManagerSettings()) : ManagerSettingsStore {
+        var failLoad = false
         var failSave = false
         var saveCount = 0
-        override suspend fun load(): ManagerSettings = stored
+        override suspend fun load(): ManagerSettings {
+            if (failLoad) error("读取失败")
+            return stored
+        }
         override suspend fun save(settings: ManagerSettings) {
             saveCount += 1
             if (failSave) error("写入失败")
@@ -56,9 +60,13 @@ class ManagerViewModelTest {
     private class FakeCleanupHistoryStore(
         var stored: List<CleanupRecord> = emptyList(),
     ) : CleanupHistoryStore {
+        var failLoad = false
         var saveCount = 0
         var failSave = false
-        override suspend fun load(): List<CleanupRecord> = stored
+        override suspend fun load(): List<CleanupRecord> {
+            if (failLoad) error("读取失败")
+            return stored
+        }
         override suspend fun save(records: List<CleanupRecord>) {
             saveCount += 1
             if (failSave) error("写入失败")
@@ -493,6 +501,71 @@ class ManagerViewModelTest {
         assertNotNull(f.viewModel.state.value.message)
         f.viewModel.dismissMessage(message.id)
         assertNull(f.viewModel.state.value.message)
+    }
+
+    @Test
+    fun refreshAppsFailureWithEmptyListShowsErrorAndRetryRecovers() {
+        val f = fixture(appList = emptyList())
+        f.apps.failure = IllegalStateException("读取应用列表失败")
+        f.viewModel.refreshApps()
+        val failed = f.viewModel.state.value
+        assertFalse(failed.apps.loading)
+        assertTrue(failed.apps.apps.isEmpty())
+        assertEquals("读取应用列表失败", failed.apps.error)
+        // 重新读取成功后应清空错误并展示新列表，同时同步概览中的应用数量。
+        f.apps.failure = null
+        f.apps.result = AppLoadResult(
+            apps = listOf(app("com.example.retry", "重试应用", 120L)),
+            exactSizes = true,
+        )
+        f.viewModel.refreshApps()
+        val recovered = f.viewModel.state.value
+        assertNull(recovered.apps.error)
+        assertEquals(1, recovered.apps.apps.size)
+        assertEquals("com.example.retry", recovered.apps.apps.first().packageName)
+        assertEquals(1, recovered.overview.overview?.installedAppCount)
+    }
+
+    @Test
+    fun settingsLoadFailureFallsBackToDefaultsWithoutBlockingInit() {
+        val settings = FakeSettingsStore(ManagerSettings(ThemeMode.DARK))
+        val vm = ManagerViewModel(
+            settingsStore = settings.apply { failLoad = true },
+            storageAccess = FakeAccess(mode = StorageAccessMode.ALL_FILES),
+            storageScanner = FakeScanner(sampleScan),
+            storageCleaner = FakeCleaner(),
+            appRepository = FakeApps(AppLoadResult(listOf(app("com.example.user", "用户应用", 300L)), true)),
+            deviceStatusProvider = FakeDevice(overview),
+            cleanupHistoryStore = FakeCleanupHistoryStore(),
+            scanCacheStore = FakeScanCacheStore(),
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ownsScope = false,
+        )
+        val state = vm.state.value
+        assertEquals(ThemeMode.SYSTEM, state.settings.themeMode)
+        assertFalse(state.overview.loading)
+        assertEquals(1, state.apps.apps.size)
+    }
+
+    @Test
+    fun cleanupHistoryLoadFailureFallsBackToEmptyWithoutBlockingInit() {
+        val history = FakeCleanupHistoryStore(listOf(CleanupRecord(CleanupKind.CACHE, 1L, 2, 64L)))
+        val vm = ManagerViewModel(
+            settingsStore = FakeSettingsStore(),
+            storageAccess = FakeAccess(mode = StorageAccessMode.ALL_FILES),
+            storageScanner = FakeScanner(sampleScan),
+            storageCleaner = FakeCleaner(),
+            appRepository = FakeApps(AppLoadResult(listOf(app("com.example.user", "用户应用", 300L)), true)),
+            deviceStatusProvider = FakeDevice(overview),
+            cleanupHistoryStore = history.apply { failLoad = true },
+            scanCacheStore = FakeScanCacheStore(),
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            ownsScope = false,
+        )
+        val state = vm.state.value
+        assertTrue(state.cleanupHistory.isEmpty())
+        assertEquals(0, state.cleanupStats.totalCount)
+        assertFalse(state.apps.loading)
     }
 
     @Test
