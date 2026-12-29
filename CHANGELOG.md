@@ -10,11 +10,13 @@ The format is based on Keep a Changelog.
 
 - 文件缩略图预览：图片与视频在 IO 线程异步解码为小尺寸缩略图并做 6 MB 内存缓存（`ThumbnailPolicy` 计算 2 的幂采样率并限制源图尺寸），接入大文件列表、类别详情文件行与文件详情头部；解码中、不支持或失败时回退为类别图标徽章。
 - 清理历史统计：删除文件、清理缓存、移除空文件夹成功后记录类型、时间、处理项数与释放体积，本地保存最近 20 条；设置页新增「清理记录」卡片，展示累计释放、次数与处理项数、最近 5 条明细，支持清空记录。
-- 领域、存储与 ViewModel 新增对应单元测试（`ThumbnailPolicyTest`、`CleanupHistoryTest`、`PreferencesCleanupHistoryStoreTest` 及 ViewModel 用例）。
+- 应用通知设置入口：应用详情页新增「通知设置」按钮，跳转系统该应用的通知设置页；跳转失败时回退到系统应用详情页。
+- 扫描结果缓存：启动时读入上次扫描结果（应用私有缓存目录 `scan_cache_v1.txt`，上限 8 MB），进入存储页先展示缓存并标注「上次扫描 · 缓存」，点右上角可重新扫描；扫描成功才覆盖缓存，失败保留旧缓存。
+- 领域、存储与 ViewModel 新增对应单元测试（`ThumbnailPolicyTest`、`CleanupHistoryTest`、`PreferencesCleanupHistoryStoreTest`、`ScanCacheCodecTest`、`FileScanCacheStoreTest` 及 ViewModel 用例）。
 
 ### 说明
 
-- 验证状态：缩略图功能已通过 `:app:testDebugUnitTest`；清理历史功能的编译与单测、以及本轮 `:app:assembleDebug` 尚未完成（共享 Gradle 守护进程被外部停止），待下一轮补跑验证。
+- 验证状态：`:app:testDebugUnitTest` 全部 85 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
 
 ## [0.0.1] - 2026-12-29
 
