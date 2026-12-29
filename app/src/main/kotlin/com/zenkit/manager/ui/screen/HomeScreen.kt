@@ -69,6 +69,12 @@ fun HomeScreen(
 ) {
     val palette = LocalManagerColors.current
     val overview = state.overview.overview
+    val apps = state.apps
+    val appsSubtitle = when {
+        apps.loading && apps.apps.isEmpty() -> "正在统计应用数量…"
+        apps.error != null && apps.apps.isEmpty() -> "暂未读取到应用数量"
+        else -> "共 ${apps.apps.size} 个 · 第三方 ${apps.userCount} 个"
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -138,11 +144,7 @@ fun HomeScreen(
                 glyph = ManagerGlyph.APPS,
                 tone = ManagerTone(palette.accentSoft, palette.onAccentSoft),
                 title = "已安装应用",
-                subtitle = if (overview != null) {
-                    "共 ${overview.installedAppCount} 个 · 第三方 ${overview.userAppCount} 个"
-                } else {
-                    "正在统计应用数量…"
-                },
+                subtitle = appsSubtitle,
                 modifier = Modifier.staggeredEntrance(2),
                 onClick = { viewModel.selectTab(ManagerTab.APPS) },
             )
