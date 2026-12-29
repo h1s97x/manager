@@ -13,6 +13,7 @@ The format is based on Keep a Changelog.
 - 应用通知设置入口：应用详情页新增「通知设置」按钮，跳转系统该应用的通知设置页；跳转失败时回退到系统应用详情页。
 - 扫描结果缓存：启动时读入上次扫描结果（应用私有缓存目录 `scan_cache_v1.txt`，上限 8 MB），进入存储页先展示缓存并标注「上次扫描 · 缓存」，点右上角可重新扫描；扫描成功才覆盖缓存，失败保留旧缓存。
 - 领域、存储与 ViewModel 新增对应单元测试（`ThumbnailPolicyTest`、`CleanupHistoryTest`、`PreferencesCleanupHistoryStoreTest`、`ScanCacheCodecTest`、`FileScanCacheStoreTest` 及 ViewModel 用例）。
+- 单元测试覆盖体检：面向带空态、异常输入、边界值、并列排序、状态恢复与失败路径的纯逻辑层与 ViewModel 补充用例，覆盖 Formatters、StorageRules、AppSorter、CleanupHistoryCodec、ScanCacheCodec、ThumbnailPolicy、PermissionPolicy、SettingsCodec、DeviceModels 及 ManagerViewModel。
 
 ### Fixed
 
@@ -22,7 +23,7 @@ The format is based on Keep a Changelog.
 
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 87 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,054,135 字节）；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
+- 验证状态：`:app:testDebugUnitTest` 全部 127 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,054,135 字节）；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
 
 ## [0.0.1] - 2026-12-29
 
