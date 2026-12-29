@@ -45,7 +45,7 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
             totalBytes = session.totalBytes,
             totalFiles = session.totalFiles,
             categories = session.categorySummaries(),
-            largeFiles = StorageRules.largeFiles(session.largeRecords),
+            largeFiles = StorageRules.largeFiles(session.largeRecords()),
             emptyDirs = session.emptyDirs
                 .sortedBy { it.path.lowercase(Locale.ROOT) }
                 .take(StorageRules.MAX_EMPTY_DIR_SUGGESTIONS),
@@ -66,7 +66,10 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
             StorageRules.MAX_FILES_KEPT + 1,
             StorageRules.fileKeepWorstFirst(),
         )
-        val largeRecords = ArrayList<FileRecord>()
+        val largeHeap = java.util.PriorityQueue<FileRecord>(
+            StorageRules.MAX_LARGE_FILES + 1,
+            StorageRules.fileKeepWorstFirst(),
+        )
         val emptyDirs = ArrayList<EmptyDirSuggestion>()
         val cacheDirs = ArrayList<CacheSuggestion>()
         val categoryBytes = LongArray(StorageCategory.entries.size)
@@ -96,6 +99,21 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
 
         fun keptFiles(): List<FileRecord> =
             fileHeap.sortedWith(StorageRules.fileKeepWorstFirst().reversed())
+
+        fun largeRecords(): List<FileRecord> = largeHeap.toList()
+
+        /** 用大小为上限的堆保留体积最大的大文件，避免先遍历到的较小大文件挤掉真正更大的文件。 */
+        fun keepLarge(record: FileRecord) {
+            if (largeHeap.size < StorageRules.MAX_LARGE_FILES) {
+                largeHeap.add(record)
+                return
+            }
+            val worst = largeHeap.peek() ?: return
+            if (StorageRules.fileKeepWorstFirst().compare(record, worst) > 0) {
+                largeHeap.poll()
+                largeHeap.add(record)
+            }
+        }
 
         fun run() {
             visitedCanonical.add(rootCanonical)
@@ -203,8 +221,8 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                         category = category,
                     )
                     keepFile(record)
-                    if (length >= StorageRules.LARGE_FILE_THRESHOLD_BYTES && largeRecords.size < MAX_LARGE_CANDIDATES) {
-                        largeRecords.add(record)
+                    if (length >= StorageRules.LARGE_FILE_THRESHOLD_BYTES) {
+                        keepLarge(record)
                     }
                 }
             }
@@ -278,8 +296,4 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
     }
 
     private data class Measured(val sizeBytes: Long, val fileCount: Int)
-
-    private companion object {
-        const val MAX_LARGE_CANDIDATES = 5_000
-    }
 }
