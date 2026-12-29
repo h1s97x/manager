@@ -233,7 +233,7 @@ class ManagerViewModel(
                 }
             }.onFailure { error ->
                 _state.update {
-                    it.copy(overview = it.overview.copy(loading = false, error = error.message ?: "设备状态读取失败"))
+                    it.copy(overview = it.overview.copy(loading = false, error = errorMessage(error, "设备状态读取失败")))
                 }
             }
         }
@@ -271,7 +271,7 @@ class ManagerViewModel(
                 }
             }.onFailure { error ->
                 _state.update {
-                    it.copy(apps = it.apps.copy(loading = false, error = error.message ?: "应用列表读取失败"))
+                    it.copy(apps = it.apps.copy(loading = false, error = errorMessage(error, "应用列表读取失败")))
                 }
             }
         }
@@ -313,7 +313,7 @@ class ManagerViewModel(
                     it.copy(
                         scan = it.scan.copy(
                             scanning = false,
-                            error = error.message ?: "扫描失败，请稍后重试",
+                            error = errorMessage(error, "扫描失败，请稍后重试"),
                             hasScanned = true,
                         ),
                     )
@@ -340,10 +340,10 @@ class ManagerViewModel(
                     showMessage("已删除 ${record.name}，释放 ${Formatters.formatBytes(outcome.freedBytes)}")
                     startScan()
                 } else {
-                    showMessage("删除失败：${outcome.failures.firstOrNull() ?: "可能没有写入权限"}", isError = true)
+                    showMessage("删除失败：${firstFailure(outcome.failures, "可能没有写入权限")}", isError = true)
                 }
             }.onFailure { error ->
-                showMessage("删除失败：${error.message ?: "未知错误"}", isError = true)
+                showMessage("删除失败：${errorMessage(error, "未知错误")}", isError = true)
             }
         }
     }
@@ -360,7 +360,7 @@ class ManagerViewModel(
             _state.update { it.copy(cleaningKind = null) }
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
-                    showMessage("清理失败：${cleaned.failures.first()}", isError = true)
+                    showMessage("清理失败：${firstFailure(cleaned.failures, "未知错误")}", isError = true)
                 } else {
                     val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
                     recordCleanup(CleanupKind.CACHE, cleaned.removedItems, cleaned.freedBytes)
@@ -368,7 +368,7 @@ class ManagerViewModel(
                     if (cleaned.removedItems > 0 || cleaned.freedBytes > 0L) startScan()
                 }
             }.onFailure { error ->
-                showMessage("清理失败：${error.message ?: "未知错误"}", isError = true)
+                showMessage("清理失败：${errorMessage(error, "未知错误")}", isError = true)
             }
         }
     }
@@ -385,7 +385,7 @@ class ManagerViewModel(
             _state.update { it.copy(cleaningKind = null) }
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
-                    showMessage("清理失败：${cleaned.failures.first()}", isError = true)
+                    showMessage("清理失败：${firstFailure(cleaned.failures, "未知错误")}", isError = true)
                 } else {
                     val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
                     recordCleanup(CleanupKind.EMPTY_DIRS, cleaned.removedItems, cleaned.freedBytes)
@@ -393,7 +393,7 @@ class ManagerViewModel(
                     if (cleaned.removedItems > 0) startScan()
                 }
             }.onFailure { error ->
-                showMessage("清理失败：${error.message ?: "未知错误"}", isError = true)
+                showMessage("清理失败：${errorMessage(error, "未知错误")}", isError = true)
             }
         }
     }
@@ -405,7 +405,7 @@ class ManagerViewModel(
         _state.update { it.copy(settings = updated) }
         scope.launch {
             runCatching { settingsStore.save(updated) }.onFailure { error ->
-                showMessage("设置保存失败：${error.message ?: "未知错误"}", isError = true)
+                showMessage("设置保存失败：${errorMessage(error, "未知错误")}", isError = true)
             }
         }
     }
@@ -419,7 +419,7 @@ class ManagerViewModel(
         _state.update { it.copy(cleanupHistory = emptyList()) }
         scope.launch {
             runCatching { cleanupHistoryStore.save(emptyList()) }.onFailure { error ->
-                showMessage("清理记录保存失败：${error.message ?: "未知错误"}", isError = true)
+                showMessage("清理记录保存失败：${errorMessage(error, "未知错误")}", isError = true)
             }
         }
     }
@@ -444,6 +444,13 @@ class ManagerViewModel(
         messageSeq += 1
         _state.update { it.copy(message = UiMessage(id = messageSeq, text = text, isError = isError)) }
     }
+
+    /** 异常信息为空或仅空白时回退到可读的默认文案，避免界面出现空白错误提示。 */
+    private fun errorMessage(error: Throwable, fallback: String): String =
+        error.message?.takeIf { it.isNotBlank() } ?: fallback
+
+    private fun firstFailure(failures: List<String>, fallback: String): String =
+        failures.firstOrNull { it.isNotBlank() } ?: fallback
 
     companion object {
         private const val MAX_APP_QUERY_LENGTH = 64

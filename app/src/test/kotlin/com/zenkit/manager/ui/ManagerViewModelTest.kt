@@ -45,6 +45,7 @@ class ManagerViewModelTest {
     private class FakeSettingsStore(var stored: ManagerSettings = ManagerSettings()) : ManagerSettingsStore {
         var failLoad = false
         var failSave = false
+        var saveFailure: Throwable? = null
         var saveCount = 0
         override suspend fun load(): ManagerSettings {
             if (failLoad) error("读取失败")
@@ -52,6 +53,7 @@ class ManagerViewModelTest {
         }
         override suspend fun save(settings: ManagerSettings) {
             saveCount += 1
+            saveFailure?.let { throw it }
             if (failSave) error("写入失败")
             stored = settings
         }
@@ -63,12 +65,14 @@ class ManagerViewModelTest {
         var failLoad = false
         var saveCount = 0
         var failSave = false
+        var saveFailure: Throwable? = null
         override suspend fun load(): List<CleanupRecord> {
             if (failLoad) error("读取失败")
             return stored
         }
         override suspend fun save(records: List<CleanupRecord>) {
             saveCount += 1
+            saveFailure?.let { throw it }
             if (failSave) error("写入失败")
             stored = records
         }
@@ -620,6 +624,61 @@ class ManagerViewModelTest {
         val state = f.viewModel.state.value
         assertFalse(state.overview.loading)
         assertEquals("电量读取失败", state.overview.error)
+    }
+
+    @Test
+    fun blankThrowableMessagesFallBackToReadableDefaults() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.device.failure = IllegalStateException("   ")
+        f.viewModel.refreshOverview()
+        assertEquals("设备状态读取失败", f.viewModel.state.value.overview.error)
+        f.apps.failure = IllegalStateException("")
+        f.viewModel.refreshApps()
+        assertEquals("应用列表读取失败", f.viewModel.state.value.apps.error)
+        f.scanner.failure = IllegalStateException(" ")
+        f.viewModel.startScan()
+        assertEquals("扫描失败，请稍后重试", f.viewModel.state.value.scan.error)
+        assertFalse(f.viewModel.state.value.scan.scanning)
+    }
+
+    @Test
+    fun blankSaveFailuresFallBackToUnknownError() {
+        val f = fixture(initialHistory = listOf(CleanupRecord(CleanupKind.CACHE, 1_000L, 1, 10L)))
+        f.settings.saveFailure = IllegalStateException("")
+        f.viewModel.setThemeMode(ThemeMode.DARK)
+        assertEquals("设置保存失败：未知错误", f.viewModel.state.value.message?.text)
+        assertTrue(f.viewModel.state.value.message!!.isError)
+        f.history.saveFailure = IllegalStateException("  ")
+        f.viewModel.clearCleanupHistory()
+        assertEquals("清理记录保存失败：未知错误", f.viewModel.state.value.message?.text)
+    }
+
+    @Test
+    fun blankCleanerFailuresFallBackToReadableMessages() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.cleaner.deleteResult = CleanResult(0, 0L, listOf("  ", "没有写入权限"))
+        f.viewModel.deleteFile(sampleFile)
+        assertEquals("删除失败：没有写入权限", f.viewModel.state.value.message?.text)
+        f.cleaner.deleteResult = CleanResult(0, 0L, listOf(" "))
+        f.viewModel.deleteFile(sampleFile)
+        assertEquals("删除失败：可能没有写入权限", f.viewModel.state.value.message?.text)
+        f.cleaner.failure = IllegalStateException()
+        f.viewModel.deleteFile(sampleFile)
+        assertEquals("删除失败：未知错误", f.viewModel.state.value.message?.text)
+    }
+
+    @Test
+    fun blankCleanFailuresFallBackToUnknownError() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.cleaner.cacheResult = CleanResult(0, 0L, listOf("  "))
+        f.viewModel.cleanCache()
+        assertEquals("清理失败：未知错误", f.viewModel.state.value.message?.text)
+        f.cleaner.failure = IllegalStateException("")
+        f.viewModel.cleanEmptyDirs()
+        assertEquals("清理失败：未知错误", f.viewModel.state.value.message?.text)
+        assertFalse(f.viewModel.state.value.cleaning)
     }
 
     @Test
