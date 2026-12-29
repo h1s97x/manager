@@ -184,7 +184,7 @@ fun AppsScreen(
                     }
                 }
 
-                if (apps.error != null) {
+                if (apps.error != null && apps.apps.isNotEmpty()) {
                     Column(
                         modifier = Modifier.staggeredEntrance(1),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -264,11 +264,13 @@ fun AppsScreen(
                     EmptyState(
                         glyph = ManagerGlyph.APPS,
                         title = when {
+                            apps.apps.isEmpty() && apps.error != null -> "应用列表读取失败"
                             apps.apps.isEmpty() -> "未读取到应用"
                             apps.searching -> "没有找到匹配的应用"
                             else -> "没有符合条件的应用"
                         },
                         message = when {
+                            apps.apps.isEmpty() && apps.error != null -> "${apps.error}，可尝试重新读取。"
                             apps.apps.isEmpty() -> "未读取到已安装应用，可尝试重新读取。"
                             apps.searching -> "没有名称或包名匹配的应用，换个关键词或清空搜索试试。"
                             else -> "当前筛选条件下没有应用，换个条件试试。"
