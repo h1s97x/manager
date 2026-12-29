@@ -60,6 +60,7 @@ class ManagerViewModel(
 
     private var messageSeq = 0L
     private var appsRequestSeq = 0L
+    private var overviewRequestSeq = 0L
 
     init {
         loadSettings()
@@ -200,6 +201,7 @@ class ManagerViewModel(
     }
 
     fun refreshOverview() {
+        val requestId = ++overviewRequestSeq
         _state.update { it.copy(overview = it.overview.copy(loading = true, error = null)) }
         scope.launch {
             val apps = _state.value.apps
@@ -210,6 +212,8 @@ class ManagerViewModel(
                     exactAppSizes = apps.exactSizes,
                 )
             }
+            // 多次刷新并发时只采纳最后一次请求的结果，避免较慢的旧快照覆盖新状态。
+            if (requestId != overviewRequestSeq) return@launch
             result.onSuccess { overview ->
                 _state.update { current ->
                     // 应用数量与精确大小以当前应用列表状态为准，避免并发刷新时被旧参数覆盖。

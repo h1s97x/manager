@@ -158,6 +158,8 @@ class ManagerViewModelTest {
         var failure: Throwable? = null
         var lastInstalled = -1
         var lastUser = -1
+        val gates = ArrayDeque<kotlinx.coroutines.CompletableDeferred<Unit>?>()
+        val results = ArrayDeque<DeviceOverview>()
         override suspend fun loadOverview(
             installedAppCount: Int,
             userAppCount: Int,
@@ -165,8 +167,11 @@ class ManagerViewModelTest {
         ): DeviceOverview {
             lastInstalled = installedAppCount
             lastUser = userAppCount
+            val gate = if (gates.isNotEmpty()) gates.removeFirst() else null
+            val result = if (results.isNotEmpty()) results.removeFirst() else overview
+            gate?.await()
             failure?.let { throw it }
-            return overview
+            return result
         }
     }
 
@@ -884,5 +889,27 @@ class ManagerViewModelTest {
         gate.complete(Unit)
         assertEquals(listOf("com.new", "com.new2"), f.viewModel.state.value.apps.apps.map { it.packageName })
         assertFalse(f.viewModel.state.value.apps.loading)
+    }
+
+    @Test
+    fun staleOverviewRefreshDoesNotOverwriteNewerResult() {
+        val f = fixture()
+        val oldOverview = overview.copy(memory = MemoryStatus(totalBytes = 1000L, availableBytes = 100L))
+        val newOverview = overview.copy(memory = MemoryStatus(totalBytes = 1000L, availableBytes = 800L))
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.device.gates.addLast(gate)
+        f.device.results.addLast(oldOverview)
+        f.device.results.addLast(newOverview)
+
+        f.viewModel.refreshOverview()
+        assertTrue(f.viewModel.state.value.overview.loading)
+        f.viewModel.refreshOverview()
+        assertFalse(f.viewModel.state.value.overview.loading)
+        assertEquals(800L, f.viewModel.state.value.overview.overview?.memory?.availableBytes)
+
+        gate.complete(Unit)
+        assertEquals(800L, f.viewModel.state.value.overview.overview?.memory?.availableBytes)
+        assertFalse(f.viewModel.state.value.overview.loading)
+        assertNull(f.viewModel.state.value.overview.error)
     }
 }
