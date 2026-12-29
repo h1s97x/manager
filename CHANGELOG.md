@@ -1,8 +1,20 @@
 # Changelog
 
-All notable changes to ZenKit Manager will be documented in this file.
+All notable changes to Manager will be documented in this file.
 
 The format is based on Keep a Changelog.
+
+## [Unreleased]
+
+### Added
+
+- 文件缩略图预览：图片与视频在 IO 线程异步解码为小尺寸缩略图并做 6 MB 内存缓存（`ThumbnailPolicy` 计算 2 的幂采样率并限制源图尺寸），接入大文件列表、类别详情文件行与文件详情头部；解码中、不支持或失败时回退为类别图标徽章。
+- 清理历史统计：删除文件、清理缓存、移除空文件夹成功后记录类型、时间、处理项数与释放体积，本地保存最近 20 条；设置页新增「清理记录」卡片，展示累计释放、次数与处理项数、最近 5 条明细，支持清空记录。
+- 领域、存储与 ViewModel 新增对应单元测试（`ThumbnailPolicyTest`、`CleanupHistoryTest`、`PreferencesCleanupHistoryStoreTest` 及 ViewModel 用例）。
+
+### 说明
+
+- 验证状态：缩略图功能已通过 `:app:testDebugUnitTest`；清理历史功能的编译与单测、以及本轮 `:app:assembleDebug` 尚未完成（共享 Gradle 守护进程被外部停止），待下一轮补跑验证。
 
 ## [0.0.1] - 2026-12-29
 
