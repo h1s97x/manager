@@ -41,26 +41,34 @@ class StorageAccess(private val context: Context) : StorageAccessController {
         PermissionPolicy.usesLegacyRuntimePermission(Build.VERSION.SDK_INT)
 
     override fun hasUsageAccess(): Boolean {
-        return try {
-            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                appOps?.unsafeCheckOpNoThrow(
-                    AppOpsManager.OPSTR_GET_USAGE_STATS,
-                    Process.myUid(),
-                    context.packageName,
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                appOps?.checkOpNoThrow(
-                    AppOpsManager.OPSTR_GET_USAGE_STATS,
-                    Process.myUid(),
-                    context.packageName,
-                )
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+        if (appOps != null) {
+            val mode = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    appOps.unsafeCheckOpNoThrow(
+                        AppOpsManager.OPSTR_GET_USAGE_STATS,
+                        Process.myUid(),
+                        context.packageName,
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    appOps.checkOpNoThrow(
+                        AppOpsManager.OPSTR_GET_USAGE_STATS,
+                        Process.myUid(),
+                        context.packageName,
+                    )
+                }
+            } catch (_: Exception) {
+                null
             }
-            mode == AppOpsManager.MODE_ALLOWED
-        } catch (_: Exception) {
+            if (mode == AppOpsManager.MODE_ALLOWED) return true
+        }
+        // AppOps 服务不可用或调用异常时，回退到权限授予状态判断，避免已授权却误判为未授权。
+        return try {
             context.checkSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
+        } catch (_: Exception) {
+            false
         }
     }
 
