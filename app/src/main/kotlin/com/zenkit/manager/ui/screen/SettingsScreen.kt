@@ -14,6 +14,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +31,7 @@ import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.ui.ManagerTab
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
+import com.zenkit.manager.ui.components.ConfirmDialog
 import com.zenkit.manager.ui.components.IconBadge
 import com.zenkit.manager.ui.components.ManagerCard
 import com.zenkit.manager.ui.components.ManagerChip
@@ -279,6 +284,7 @@ private fun CleanupHistoryCard(
 ) {
     val palette = LocalManagerColors.current
     val accentTone = ManagerTone(palette.accentSoft, palette.onAccentSoft)
+    var showClearConfirm by remember { mutableStateOf(false) }
     ManagerCard {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -317,7 +323,7 @@ private fun CleanupHistoryCard(
                         color = palette.accent,
                         modifier = Modifier
                             .clip(ManagerShapes.Pill)
-                            .pressClickable(role = Role.Button, pressedScale = 0.94f, onClick = onClear)
+                            .pressClickable(role = Role.Button, pressedScale = 0.94f, onClick = { showClearConfirm = true })
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
@@ -338,6 +344,20 @@ private fun CleanupHistoryCard(
                 }
             }
         }
+    }
+    if (showClearConfirm) {
+        ConfirmDialog(
+            title = "确认清空清理记录？",
+            message = "将删除本地保存的 ${records.size} 条清理记录与累计统计，清空后无法恢复。",
+            confirmText = "确认清空",
+            onConfirm = {
+                showClearConfirm = false
+                onClear()
+            },
+            onDismiss = { showClearConfirm = false },
+            danger = true,
+            glyph = ManagerGlyph.TRASH,
+        )
     }
 }
 
