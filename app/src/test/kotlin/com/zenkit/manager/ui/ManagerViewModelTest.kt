@@ -493,6 +493,38 @@ class ManagerViewModelTest {
     }
 
     @Test
+    fun cleanCacheWithNothingRemovedShowsNoOpMessageAndRescans() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        // 缓存目录已被其他应用清空：没有失败项，也没有删除任何条目。
+        f.cleaner.cacheResult = CleanResult(0, 0L, emptyList())
+        val before = f.scanner.calls
+        f.viewModel.cleanCache()
+        val state = f.viewModel.state.value
+        assertEquals("没有可清理的缓存", state.message?.text)
+        assertFalse(state.message!!.isError)
+        assertEquals(before + 1, f.scanner.calls)
+        assertTrue(state.cleanupHistory.isEmpty())
+        assertEquals(0, f.history.saveCount)
+    }
+
+    @Test
+    fun cleanEmptyDirsWithNothingRemovedShowsNoOpMessageAndRescans() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        // 清理器保守跳过了已重新出现文件或已不存在的目录，既没移除目录也没记失败。
+        f.cleaner.emptyResult = CleanResult(0, 0L, emptyList())
+        val before = f.scanner.calls
+        f.viewModel.cleanEmptyDirs()
+        val state = f.viewModel.state.value
+        assertEquals("没有可移除的空文件夹", state.message?.text)
+        assertFalse(state.message!!.isError)
+        assertEquals(before + 1, f.scanner.calls)
+        assertTrue(state.cleanupHistory.isEmpty())
+        assertEquals(0, f.history.saveCount)
+    }
+
+    @Test
     fun appSortAndFilterUpdateVisibleList() {
         val f = fixture()
         assertEquals(listOf("系统设置", "用户应用"), f.viewModel.state.value.apps.visibleApps.map { it.label })

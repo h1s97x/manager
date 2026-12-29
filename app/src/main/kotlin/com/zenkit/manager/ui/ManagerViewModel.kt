@@ -361,6 +361,10 @@ class ManagerViewModel(
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
                     showMessage("清理失败：${firstFailure(cleaned.failures, "未知错误")}", isError = true)
+                } else if (cleaned.removedItems == 0 && cleaned.freedBytes <= 0L) {
+                    // 缓存建议可能已过期（内容被其他应用清空），重扫刷新列表并避免提示「已清理 0 项」。
+                    showMessage("没有可清理的缓存")
+                    startScan()
                 } else {
                     val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
                     recordCleanup(CleanupKind.CACHE, cleaned.removedItems, cleaned.freedBytes)
@@ -386,6 +390,10 @@ class ManagerViewModel(
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
                     showMessage("清理失败：${firstFailure(cleaned.failures, "未知错误")}", isError = true)
+                } else if (cleaned.removedItems == 0) {
+                    // 空文件夹建议可能已过期（目录里又有新文件，清理器会保守跳过），重扫刷新列表。
+                    showMessage("没有可移除的空文件夹")
+                    startScan()
                 } else {
                     val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
                     recordCleanup(CleanupKind.EMPTY_DIRS, cleaned.removedItems, cleaned.freedBytes)
