@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +63,8 @@ fun PermissionScreen(
             Manifest.permission.WRITE_EXTERNAL_STORAGE,
         )
     }
-    var legacyDenied by remember { mutableStateOf(false) }
+    // 拒绝状态需要跨旋转等配置变更保留，否则提示与手动授权按钮会消失。
+    var legacyDenied by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
