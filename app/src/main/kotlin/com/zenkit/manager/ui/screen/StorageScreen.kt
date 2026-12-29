@@ -421,10 +421,16 @@ private fun LargeFilesSection(
     onOpenFile: (FileRecord) -> Unit,
 ) {
     val palette = LocalManagerColors.current
+    val groups = remember(result.largeFiles, result.rootPath) {
+        StorageRules.groupByDirectory(result.largeFiles, result.rootPath)
+    }
     Column(modifier = Modifier.staggeredEntrance(2)) {
         SectionHeader(
             title = "大文件",
-            subtitle = "≥ ${Formatters.formatBytes(StorageRules.LARGE_FILE_THRESHOLD_BYTES)} · 共 ${result.largeFiles.size} 个",
+            subtitle = buildString {
+                append("≥ ${Formatters.formatBytes(StorageRules.LARGE_FILE_THRESHOLD_BYTES)} · 共 ${result.largeFiles.size} 个")
+                if (groups.size > 1) append(" · 分布在 ${groups.size} 个目录")
+            },
         )
         if (result.largeFiles.isEmpty()) {
             ManagerCard {
@@ -435,15 +441,49 @@ private fun LargeFilesSection(
                 )
             }
         } else {
-            ManagerCard {
-                Column {
-                    result.largeFiles.forEachIndexed { index, record ->
-                        if (index > 0) VerticalDivider(inset = 2.dp)
-                        FileListRow(
-                            record = record,
-                            rootPath = result.rootPath,
-                            onClick = { onOpenFile(record) },
-                        )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                groups.forEach { group ->
+                    val relativeDir = relativeDisplayPath(result.rootPath, group.directory.path)
+                    val isRoot = relativeDir == "/"
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 6.dp, end = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ManagerIcon(
+                                glyph = ManagerGlyph.FOLDER,
+                                size = 14.dp,
+                                tint = palette.muted,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isRoot) "根目录" else relativeDir,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "${group.files.size} 个 · ${Formatters.formatBytes(group.totalBytes)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.muted,
+                            )
+                        }
+                        ManagerCard {
+                            Column {
+                                group.files.forEachIndexed { index, record ->
+                                    if (index > 0) VerticalDivider(inset = 2.dp)
+                                    FileListRow(
+                                        record = record,
+                                        onClick = { onOpenFile(record) },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -454,13 +494,10 @@ private fun LargeFilesSection(
 @Composable
 private fun FileListRow(
     record: FileRecord,
-    rootPath: String,
     onClick: () -> Unit,
 ) {
     val palette = LocalManagerColors.current
     val tone = categoryTone(record.category, palette)
-    val relative = relativeDisplayPath(rootPath, record.path)
-    val parent = relative.substringBeforeLast('/', missingDelimiterValue = "/").ifEmpty { "/" }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -486,7 +523,7 @@ private fun FileListRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${record.category.label} · $parent",
+                text = "${record.category.label}文件",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
                 maxLines = 1,
