@@ -41,7 +41,7 @@
 | --- | --- |
 | `MANAGE_EXTERNAL_STORAGE` | Android 11+ 扫描与清理共享存储，需在系统设置页手动开启 |
 | `READ_EXTERNAL_STORAGE`（maxSdkVersion=32） | Android 8.0–10 读取共享存储 |
-| `WRITE_EXTERNAL_STORAGE`（maxSdkVersion=29） | Android 8.0–9 删除 / 清理共享存储文件 |
+| `WRITE_EXTERNAL_STORAGE`（maxSdkVersion=29） | Android 8.0–10 删除 / 清理共享存储文件（与读取权限同时校验） |
 | `QUERY_ALL_PACKAGES` | 读取已安装应用列表、版本与安装时间 |
 | `PACKAGE_USAGE_STATS` | 通过「使用情况访问」读取应用精确大小，未授权时降级为安装包体积估算 |
 | `REQUEST_DELETE_PACKAGES` | 唤起系统卸载确认框卸载第三方应用 |
@@ -53,7 +53,7 @@
 ## 已知限制
 
 - Android 11+ 无法读取 `Android/data`、`Android/obb` 等受保护目录，扫描时跳过顶层的 `Android/`、`.android_secure/`、`LOST.DIR/`；其他应用的私有缓存没有公开 API 可直接清理。
-- 扫描设有上限（最多 80,000 个文件、100 个大文件、30 条缓存建议、50 条空目录建议），超出时提示「扫描结果已截断」。
+- 扫描设有上限（最多 80,000 个文件、按体积保留最大的 20,000 条文件记录、100 个大文件、30 条缓存建议、50 条空目录建议），超出时提示「扫描结果已截断」。
 - 应用精确大小依赖「使用情况访问」权限，未授权时只显示安装包体积估算。
 - 卸载与打开系统应用详情通过系统页面完成，本应用不会静默卸载。
 - 无云同步、无账号，设置与清理记录不随系统备份迁移；清理记录仅保存在本机，最多保留最近 20 条。

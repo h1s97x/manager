@@ -10,8 +10,8 @@
 - [x] 健壮性修复：概览刷新保留最新应用统计；电量未知显示「--」；应用列表为空 / 加载前不标记精确大小；Android 8–10 传统存储权限同时校验读写权限；补充对应单测
 - [x] 应用搜索：应用管理页支持按名称或包名实时搜索（不区分大小写、忽略首尾空格、最长 64 字符），带清除按钮、搜索空态与结果缓存；补充领域与 ViewModel 单测
 - [x] 性能与健壮性打磨：扫描进行中忽略删除 / 清理操作并禁用文件详情删除按钮，清理进行中忽略重新扫描与自动扫描并禁用刷新按钮；应用列表并发刷新只采纳最后一次请求结果；文件记录超限时按体积保留最大的 20,000 条并用有界堆控制扫描内存；类别详情文件与目录分组按结果缓存；缩略图解码前复查内存缓存；Snackbar 退场期间保留错误配色；补充并发守卫与过期结果单测
-- [x] 单测覆盖体检：为 Formatters、StorageRules、AppSorter、CleanupHistoryCodec、ScanCacheCodec、ThumbnailPolicy、PermissionPolicy、SettingsCodec、DeviceModels 与 ManagerViewModel 补充空态、边界、异常输入、状态恢复与失败路径用例（87 → 135 项）
-- [x] 验证：`:app:testDebugUnitTest` 135 项通过（0 失败 0 跳过），`:app:assembleDebug` 通过，`aapt2 dump permissions` 确认无 `INTERNET`
+- [x] 单测覆盖体检：为 Formatters、StorageRules、AppSorter、CleanupHistoryCodec、ScanCacheCodec、ThumbnailPolicy、PermissionPolicy、SettingsCodec、DeviceModels 与 ManagerViewModel 补充空态、边界、异常输入、状态恢复与失败路径用例（87 → 136 项）
+- [x] 验证：`:app:testDebugUnitTest` 136 项通过（0 失败 0 跳过），`:app:assembleDebug` 通过，`aapt2 dump permissions` 确认无 `INTERNET`
 - [ ] 应用通知批量管理、自启动管理：系统无批量开关通知的公开 API，自启动管理受厂商 ROM 限制且无标准 API，需真机逐厂商评估（本轮仅提供系统通知设置页跳转）
 - [ ] 外置存储卡卷扫描：需多卷数据模型与存储访问重构，并依赖真机 / 可移动存储验证（本轮未做）
 - [ ] Instrumented / Compose UI 自动化测试：需模拟器或真机（本轮未做）
