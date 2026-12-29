@@ -136,7 +136,8 @@ class ManagerViewModel(
         refreshApps()
         val current = _state.value
         if (current.tab == ManagerTab.STORAGE && mode != StorageAccessMode.NONE &&
-            (previousMode == StorageAccessMode.NONE || current.scan.result == null) && !current.scan.scanning
+            (previousMode == StorageAccessMode.NONE || current.scan.result == null) &&
+            !current.scan.scanning && !current.cleaning
         ) {
             startScan()
         }
@@ -149,7 +150,7 @@ class ManagerViewModel(
                 refreshAccessState()
                 val current = _state.value
                 if (current.accessMode != StorageAccessMode.NONE &&
-                    current.scan.result == null && !current.scan.scanning
+                    current.scan.result == null && !current.scan.scanning && !current.cleaning
                 ) {
                     startScan()
                 }
@@ -257,7 +258,8 @@ class ManagerViewModel(
     }
 
     fun startScan() {
-        if (_state.value.scan.scanning) return
+        val current = _state.value
+        if (current.scan.scanning || current.cleaning) return
         val mode = runCatching { storageAccess.currentMode() }.getOrDefault(StorageAccessMode.NONE)
         if (mode == StorageAccessMode.NONE) {
             _state.update {

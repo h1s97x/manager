@@ -98,7 +98,7 @@ fun StorageScreen(
                     glyph = ManagerGlyph.REFRESH,
                     onClick = viewModel::startScan,
                     contentDescription = "重新扫描",
-                    enabled = !scanState.scanning,
+                    enabled = !scanState.scanning && !state.cleaning,
                 )
             },
         )

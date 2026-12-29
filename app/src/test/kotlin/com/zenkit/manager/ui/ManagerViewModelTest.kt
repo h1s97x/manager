@@ -120,6 +120,7 @@ class ManagerViewModelTest {
         val deleted = mutableListOf<String>()
         var cacheCalls = 0
         var emptyCalls = 0
+        var cacheGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         override suspend fun deleteFile(rootPath: String, path: String): CleanResult {
             failure?.let { throw it }
             deleted += path
@@ -128,6 +129,7 @@ class ManagerViewModelTest {
         override suspend fun cleanCache(rootPath: String, suggestions: List<CacheSuggestion>): CleanResult {
             failure?.let { throw it }
             cacheCalls += 1
+            cacheGate?.await()
             return cacheResult
         }
         override suspend fun cleanEmptyDirs(rootPath: String, dirs: List<EmptyDirSuggestion>): CleanResult {
@@ -826,5 +828,30 @@ class ManagerViewModelTest {
         f.viewModel.deleteFile(sampleFile)
         assertEquals(listOf(sampleFile.path), f.cleaner.deleted)
         assertNotNull(f.viewModel.state.value.message)
+    }
+
+    @Test
+    fun startScanIsIgnoredWhileCleaning() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        assertEquals(1, f.scanner.calls)
+        assertNotNull(f.viewModel.state.value.scan.result)
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.cleaner.cacheGate = gate
+        f.viewModel.cleanCache()
+        assertTrue(f.viewModel.state.value.cleaning)
+        assertEquals(1, f.cleaner.cacheCalls)
+
+        f.viewModel.startScan()
+        assertEquals(1, f.scanner.calls)
+        assertFalse(f.viewModel.state.value.scan.scanning)
+
+        gate.complete(Unit)
+        assertFalse(f.viewModel.state.value.cleaning)
+        // 清理成功后自动重扫一次
+        assertEquals(2, f.scanner.calls)
+        f.viewModel.startScan()
+        assertEquals(3, f.scanner.calls)
     }
 }
