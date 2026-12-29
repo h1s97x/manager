@@ -33,10 +33,12 @@ class AndroidAppRepository(
         val packageManager = context.packageManager
         val statsManager = context.getSystemService(Context.STORAGE_STATS_SERVICE) as? StorageStatsManager
         val canQueryExact = statsManager != null && hasUsageAccess()
+        // 读取失败时抛出给上层（ViewModel 会转为明确的应用列表错误态），
+        // 避免与「设备确实没有任何应用」混淆而静默显示空列表。
         val applications = try {
             packageManager.getInstalledApplications(0)
-        } catch (_: Exception) {
-            emptyList()
+        } catch (e: Exception) {
+            throw IllegalStateException("读取应用列表失败", e)
         }
         val apps = applications.map { app ->
             toInstalledApp(packageManager, statsManager, canQueryExact, app)
