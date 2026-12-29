@@ -14,7 +14,7 @@ The format is based on Keep a Changelog.
 - 应用通知设置入口：应用详情页新增「通知设置」按钮，跳转系统该应用的通知设置页；跳转失败时回退到系统应用详情页。
 - 扫描结果缓存：启动时读入上次扫描结果（应用私有缓存目录 `scan_cache_v1.txt`，上限 8 MB），进入存储页先展示缓存并标注「上次扫描 · 缓存」，点右上角可重新扫描；扫描成功才覆盖缓存，失败保留旧缓存。
 - 领域、存储与 ViewModel 新增对应单元测试（`ThumbnailPolicyTest`、`CleanupHistoryTest`、`PreferencesCleanupHistoryStoreTest`、`ScanCacheCodecTest`、`FileScanCacheStoreTest` 及 ViewModel 用例）。
-- 单元测试覆盖体检：面向带空态、异常输入、边界值、并列排序、状态恢复与失败路径的纯逻辑层与 ViewModel 补充用例，覆盖 Formatters、StorageRules、AppSorter、CleanupHistoryCodec、ScanCacheCodec、ThumbnailPolicy、PermissionPolicy、SettingsCodec、DeviceModels 及 ManagerViewModel；另补充 `StorageScanResult.filesIn` 的类别过滤、体积降序与名称不区分大小写排序用例，以及应用列表失败空态经重试恢复、设置与清理记录加载失败回退默认值的 ViewModel 用例，清理类型区分缓存 / 空文件夹清理并互斥并发的用例，以及应用卸载后自动关闭详情页、仍存在或非应用详情不误关的用例，以及首页刷新同时更新设备状态与应用数量、应用读取失败不影响设备状态刷新的用例。
+- 单元测试覆盖体检：面向带空态、异常输入、边界值、并列排序、状态恢复与失败路径的纯逻辑层与 ViewModel 补充用例，覆盖 Formatters、StorageRules、AppSorter、CleanupHistoryCodec、ScanCacheCodec、ThumbnailPolicy、PermissionPolicy、SettingsCodec、DeviceModels 及 ManagerViewModel；另补充 `StorageScanResult.filesIn` 的类别过滤、体积降序与名称不区分大小写排序用例，以及应用列表失败空态经重试恢复、设置与清理记录加载失败回退默认值的 ViewModel 用例，清理类型区分缓存 / 空文件夹清理并互斥并发的用例，以及应用卸载后自动关闭详情页、仍存在或非应用详情不误关的用例，以及首页刷新同时更新设备状态与应用数量、应用读取失败不影响设备状态刷新，以及异常 / 清理失败信息为空白时回退默认文案的用例。
 
 ### Fixed
 
@@ -40,10 +40,11 @@ The format is based on Keep a Changelog.
 - 「使用情况访问」授权判断在 AppOps 服务不可用或调用抛异常时回退到权限授予状态校验，修复已授权却误判为未授权、应用大小退化为安装包估算的问题。
 - 首页右上角刷新改为同时刷新设备状态与应用列表，修复安装或卸载应用后首页「已安装应用」数量停留在旧值、只能切到应用页再返回才更新的问题。
 - 应用图标内存缓存的键加入应用最后更新时间（`lastUpdateTime`），应用升级更换图标或重装后，列表与详情页会重新解码新图标，不再沿用旧缓存显示过期图标。
+- 异常与清理失败信息为空或仅空白时统一回退为可读的默认文案（如「设备状态读取失败」「应用列表读取失败」「未知错误」「可能没有写入权限」），修复错误提示只剩前缀或空白 Snackbar 的问题；清理失败列表跳过空白项取第一条有效原因。
 
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 147 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,263,152 字节）；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
+- 验证状态：`:app:testDebugUnitTest` 全部 151 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,263,152 字节）；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测）。
 - 人工验收：需真机 / 模拟器验证的场景整理为分步验收清单 `docs/acceptance.md`，覆盖权限引导、存储分析与扫描缓存、类别 / 文件详情与缩略图、缓存与空目录清理（含清理类型区分文案）、应用搜索与详情 / 卸载（含卸载后详情页自动关闭）、主题与配置重建；本轮未上机执行。
 
 ## [0.0.1] - 2026-12-29
