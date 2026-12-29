@@ -1,8 +1,10 @@
 package com.zenkit.manager.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,31 +31,39 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
-import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.StorageCategory
+import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageScanResult
+import com.zenkit.manager.ui.ManagerRoute
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
 import com.zenkit.manager.ui.components.ConfirmDialog
+import com.zenkit.manager.ui.components.EmptyState
 import com.zenkit.manager.ui.components.IconActionButton
 import com.zenkit.manager.ui.components.IconBadge
 import com.zenkit.manager.ui.components.InlineNotice
 import com.zenkit.manager.ui.components.ManagerCard
-import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.components.ManagerProgressBar
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.PrimaryButton
 import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.components.SectionHeader
+import com.zenkit.manager.ui.components.SkeletonList
+import com.zenkit.manager.ui.components.StatusPill
 import com.zenkit.manager.ui.components.VerticalDivider
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
+import com.zenkit.manager.ui.theme.ManagerIcon
+import com.zenkit.manager.ui.theme.ManagerShapes
+import com.zenkit.manager.ui.theme.ManagerTone
+import com.zenkit.manager.ui.theme.categoryTone
 import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
+import com.zenkit.manager.ui.theme.warningTone
 
 @Composable
 fun StorageScreen(
@@ -76,6 +86,7 @@ fun StorageScreen(
         ManagerTopBar(
             title = "存储分析",
             subtitle = result?.let { "最近扫描 ${Formatters.formatDateTime(it.scannedAtMillis)}" } ?: "共享存储",
+            large = true,
             actions = {
                 IconActionButton(
                     glyph = ManagerGlyph.REFRESH,
@@ -90,33 +101,18 @@ fun StorageScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when {
-                result == null && scanState.scanning -> ScanningCard()
+                result == null && scanState.scanning -> ScanningState()
                 result == null && scanState.error != null -> ScanErrorCard(
                     message = scanState.error,
                     onRetry = viewModel::startScan,
                 )
-                result == null -> ManagerCard {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "还没有扫描结果",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "扫描共享存储中的文件，按类别统计占用并给出清理建议。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.muted,
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        PrimaryButton(
-                            text = "开始扫描",
-                            onClick = viewModel::startScan,
-                            modifier = Modifier.fillMaxWidth(),
-                            glyph = ManagerGlyph.STORAGE,
-                        )
-                    }
-                }
+                result == null -> EmptyState(
+                    glyph = ManagerGlyph.STORAGE,
+                    title = "还没有扫描结果",
+                    message = "扫描共享存储中的文件，按类别统计占用并给出清理建议。",
+                    actionText = "开始扫描",
+                    onAction = viewModel::startScan,
+                )
                 else -> {
                     if (scanState.scanning) {
                         InlineNotice(
@@ -135,23 +131,25 @@ fun StorageScreen(
                     CategoryBreakdownSection(
                         result = result,
                         onOpenCategory = { category ->
-                            viewModel.openRoute(com.zenkit.manager.ui.ManagerRoute.CategoryDetail(category))
+                            viewModel.openRoute(ManagerRoute.CategoryDetail(category))
                         },
                     )
                     LargeFilesSection(
                         result = result,
                         onOpenFile = { record ->
-                            viewModel.openRoute(com.zenkit.manager.ui.ManagerRoute.FileDetail(record))
+                            viewModel.openRoute(ManagerRoute.FileDetail(record))
                         },
                     )
                     CacheCleanupSection(
                         result = result,
                         busy = state.cleaning || state.scan.scanning,
+                        cleaning = state.cleaning,
                         onClean = { viewModel.cleanCache() },
                     )
                     EmptyDirsSection(
                         result = result,
                         busy = state.cleaning || state.scan.scanning,
+                        cleaning = state.cleaning,
                         onClean = { viewModel.cleanEmptyDirs() },
                     )
                     InlineNotice(
@@ -174,38 +172,51 @@ fun StorageScreen(
     }
 }
 
+/** 首次扫描加载态：进行中提示卡 + 列表骨架。 */
 @Composable
-private fun ScanningCard() {
+private fun ScanningState() {
     val palette = LocalManagerColors.current
-    ManagerCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(
-                    text = "正在扫描共享存储…",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .staggeredEntrance(0),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        ManagerCard(containerColor = palette.accentSoft, borderColor = palette.accent.copy(alpha = 0.14f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    color = palette.accent,
+                    trackColor = palette.accent.copy(alpha = 0.18f),
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(24.dp),
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "会跳过 Android 等受保护目录，不会修改任何文件。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.muted,
-                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "正在扫描共享存储…",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.onAccentSoft,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "会跳过 Android 等受保护目录，不会修改任何文件。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onAccentSoft.copy(alpha = 0.76f),
+                    )
+                }
             }
         }
+        SkeletonList(rows = 4, modifier = Modifier.staggeredEntrance(1))
     }
 }
 
 @Composable
 private fun ScanErrorCard(message: String, onRetry: () -> Unit) {
     val palette = LocalManagerColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        modifier = Modifier.staggeredEntrance(0),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         InlineNotice(
             text = "扫描失败：$message",
             glyph = ManagerGlyph.WARNING,
@@ -220,34 +231,43 @@ private fun ScanErrorCard(message: String, onRetry: () -> Unit) {
     }
 }
 
+/** 扫描结果摘要：柔和品牌底 + 大号统计值，扫描中显示小号进度环。 */
 @Composable
 private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
     val palette = LocalManagerColors.current
-    ManagerCard(modifier = Modifier.staggeredEntrance(0)) {
+    ManagerCard(
+        modifier = Modifier.staggeredEntrance(0),
+        containerColor = palette.accentSoft,
+        borderColor = palette.accent.copy(alpha = 0.14f),
+    ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(
-                    glyph = ManagerGlyph.STORAGE,
-                    tint = MaterialTheme.colorScheme.primary,
-                    size = 38.dp,
-                    iconSize = 20.dp,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(palette.surface.copy(alpha = 0.62f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ManagerIcon(glyph = ManagerGlyph.STORAGE, size = 20.dp, tint = palette.onAccentSoft)
+                }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = "已统计文件",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.muted,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.onAccentSoft.copy(alpha = 0.72f),
                     )
                     Text(
                         text = Formatters.formatBytes(result.totalBytes),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = palette.onAccentSoft,
                     )
                 }
                 if (scanning) {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
+                        color = palette.accent,
+                        trackColor = palette.accent.copy(alpha = 0.18f),
                         strokeWidth = 2.dp,
                         modifier = Modifier.size(18.dp),
                     )
@@ -257,14 +277,14 @@ private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
             Text(
                 text = "共 ${result.totalFiles} 个文件 · 不含 Android 等受保护目录",
                 style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
+                color = palette.onAccentSoft.copy(alpha = 0.76f),
             )
             if (result.unreadableDirs > 0) {
-                Spacer(Modifier.height(4.dp))
-                Text(
+                Spacer(Modifier.height(10.dp))
+                InlineNotice(
                     text = "另有 ${result.unreadableDirs} 个目录无法读取，可能受系统权限限制。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.warning,
+                    glyph = ManagerGlyph.WARNING,
+                    tint = palette.warning,
                 )
             }
             if (result.truncated) {
@@ -284,17 +304,50 @@ private fun CategoryBreakdownSection(
     result: StorageScanResult,
     onOpenCategory: (StorageCategory) -> Unit,
 ) {
-    val palette = LocalManagerColors.current
     Column(modifier = Modifier.staggeredEntrance(1)) {
         SectionHeader(title = "分类占用", subtitle = "点击类别查看该类文件列表")
         ManagerCard {
             Column {
+                CategoryCompositionBar(categories = result.categories, totalBytes = result.totalBytes)
+                Spacer(Modifier.height(12.dp))
                 result.categories.forEachIndexed { index, summary ->
-                    if (index > 0) VerticalDivider()
+                    if (index > 0) VerticalDivider(inset = 2.dp)
                     CategoryRow(
                         summary = summary,
                         totalBytes = result.totalBytes,
                         onClick = { onOpenCategory(summary.category) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 分类占比条：按各类大小切分一条胶囊，快速看出谁最占空间。 */
+@Composable
+private fun CategoryCompositionBar(
+    categories: List<CategorySummary>,
+    totalBytes: Long,
+) {
+    val palette = LocalManagerColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(10.dp)
+            .clip(ManagerShapes.Pill)
+            .background(palette.track)
+            .padding(0.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (totalBytes > 0L) {
+            categories.forEach { summary ->
+                if (summary.sizeBytes > 0L) {
+                    val weight = summary.sizeBytes.toFloat() / totalBytes.toFloat()
+                    Box(
+                        modifier = Modifier
+                            .weight(weight.coerceAtLeast(0.01f))
+                            .height(10.dp)
+                            .background(categoryTone(summary.category, palette).foreground),
                     )
                 }
             }
@@ -309,21 +362,21 @@ private fun CategoryRow(
     onClick: () -> Unit,
 ) {
     val palette = LocalManagerColors.current
-    val color = palette.categoryColor(summary.category)
+    val tone = categoryTone(summary.category, palette)
     val ratio = if (totalBytes > 0L) summary.sizeBytes.toFloat() / totalBytes.toFloat() else 0f
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .pressClickable(onClick = onClick)
+            .pressClickable(role = androidx.compose.ui.semantics.Role.Button, pressedScale = 0.97f, onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(
             glyph = categoryGlyph(summary.category),
-            tint = color,
-            size = 38.dp,
-            iconSize = 19.dp,
+            tone = tone,
+            size = 40.dp,
+            iconSize = 20.dp,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
@@ -331,19 +384,19 @@ private fun CategoryRow(
                 Text(
                     text = summary.category.label,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = palette.text,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = Formatters.formatBytes(summary.sizeBytes),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = palette.text,
                 )
             }
             Spacer(Modifier.height(6.dp))
             ManagerProgressBar(
                 progress = ratio,
-                color = color,
+                color = tone.foreground,
                 height = 5.dp,
             )
             Spacer(Modifier.height(4.dp))
@@ -353,7 +406,7 @@ private fun CategoryRow(
                 color = palette.muted,
             )
         }
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(6.dp))
         ManagerIcon(
             glyph = ManagerGlyph.CHEVRON_RIGHT,
             size = 18.dp,
@@ -385,7 +438,7 @@ private fun LargeFilesSection(
             ManagerCard {
                 Column {
                     result.largeFiles.forEachIndexed { index, record ->
-                        if (index > 0) VerticalDivider()
+                        if (index > 0) VerticalDivider(inset = 2.dp)
                         FileListRow(
                             record = record,
                             rootPath = result.rootPath,
@@ -405,29 +458,29 @@ private fun FileListRow(
     onClick: () -> Unit,
 ) {
     val palette = LocalManagerColors.current
-    val color = palette.categoryColor(record.category)
+    val tone = categoryTone(record.category, palette)
     val relative = relativeDisplayPath(rootPath, record.path)
     val parent = relative.substringBeforeLast('/', missingDelimiterValue = "/").ifEmpty { "/" }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .pressClickable(onClick = onClick)
+            .pressClickable(role = androidx.compose.ui.semantics.Role.Button, pressedScale = 0.97f, onClick = onClick)
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(
             glyph = categoryGlyph(record.category),
-            tint = color,
-            size = 38.dp,
-            iconSize = 19.dp,
+            tone = tone,
+            size = 40.dp,
+            iconSize = 20.dp,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = record.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -445,7 +498,7 @@ private fun FileListRow(
             Text(
                 text = Formatters.formatBytes(record.sizeBytes),
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.text,
             )
             Spacer(Modifier.height(2.dp))
             Text(
@@ -467,6 +520,7 @@ private fun FileListRow(
 private fun CacheCleanupSection(
     result: StorageScanResult,
     busy: Boolean,
+    cleaning: Boolean,
     onClean: () -> Unit,
 ) {
     val palette = LocalManagerColors.current
@@ -487,12 +541,16 @@ private fun CacheCleanupSection(
                     )
                 } else {
                     result.cacheDirs.forEachIndexed { index, suggestion ->
-                        if (index > 0) VerticalDivider()
+                        if (index > 0) VerticalDivider(inset = 2.dp)
                         CacheRow(rootPath = result.rootPath, suggestion = suggestion)
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     PrimaryButton(
-                        text = "清理全部缓存（释放 ${Formatters.formatBytes(totalSize)}）",
+                        text = if (cleaning) {
+                            "正在清理缓存…"
+                        } else {
+                            "清理全部缓存（释放 ${Formatters.formatBytes(totalSize)}）"
+                        },
                         onClick = { showConfirm = true },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
@@ -529,16 +587,16 @@ private fun CacheRow(rootPath: String, suggestion: CacheSuggestion) {
     ) {
         IconBadge(
             glyph = if (suggestion.isOwnAppCache) ManagerGlyph.CLEAN else ManagerGlyph.FOLDER,
-            tint = palette.warning,
-            size = 38.dp,
-            iconSize = 19.dp,
+            tone = warningTone(palette),
+            size = 40.dp,
+            iconSize = 20.dp,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = suggestion.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -559,7 +617,7 @@ private fun CacheRow(rootPath: String, suggestion: CacheSuggestion) {
         Text(
             text = Formatters.formatBytes(suggestion.sizeBytes),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.text,
         )
     }
 }
@@ -568,6 +626,7 @@ private fun CacheRow(rootPath: String, suggestion: CacheSuggestion) {
 private fun EmptyDirsSection(
     result: StorageScanResult,
     busy: Boolean,
+    cleaning: Boolean,
     onClean: () -> Unit,
 ) {
     val palette = LocalManagerColors.current
@@ -587,12 +646,16 @@ private fun EmptyDirsSection(
                     )
                 } else {
                     result.emptyDirs.forEachIndexed { index, suggestion ->
-                        if (index > 0) VerticalDivider()
+                        if (index > 0) VerticalDivider(inset = 2.dp)
                         EmptyDirRow(rootPath = result.rootPath, suggestion = suggestion)
                     }
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     SecondaryButton(
-                        text = "移除全部空文件夹（${result.emptyDirs.size} 个）",
+                        text = if (cleaning) {
+                            "正在移除空文件夹…"
+                        } else {
+                            "移除全部空文件夹（${result.emptyDirs.size} 个）"
+                        },
                         onClick = { showConfirm = true },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
@@ -630,16 +693,16 @@ private fun EmptyDirRow(rootPath: String, suggestion: EmptyDirSuggestion) {
     ) {
         IconBadge(
             glyph = ManagerGlyph.FOLDER,
-            tint = palette.warning,
-            size = 38.dp,
-            iconSize = 19.dp,
+            tone = ManagerTone(palette.accentSoft, palette.onAccentSoft),
+            size = 40.dp,
+            iconSize = 20.dp,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = suggestion.name,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -653,10 +716,6 @@ private fun EmptyDirRow(rootPath: String, suggestion: EmptyDirSuggestion) {
             )
         }
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = "空",
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.muted,
-        )
+        StatusPill(text = "空")
     }
 }
