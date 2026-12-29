@@ -85,7 +85,13 @@ fun StorageScreen(
     ) {
         ManagerTopBar(
             title = "存储分析",
-            subtitle = result?.let { "最近扫描 ${Formatters.formatDateTime(it.scannedAtMillis)}" } ?: "共享存储",
+            subtitle = result?.let {
+                if (scanState.fromCache) {
+                    "上次扫描 ${Formatters.formatDateTime(it.scannedAtMillis)} · 缓存"
+                } else {
+                    "最近扫描 ${Formatters.formatDateTime(it.scannedAtMillis)}"
+                }
+            } ?: "共享存储",
             large = true,
             actions = {
                 IconActionButton(
@@ -156,11 +162,12 @@ fun StorageScreen(
                         text = "受 Android 权限限制，其他应用的私有缓存无法直接清理；以上建议针对共享存储中可访问的缓存目录和本应用缓存。",
                         glyph = ManagerGlyph.INFO,
                     )
+                    val cacheSuffix = if (scanState.fromCache) " · 显示的是上次扫描缓存，点右上角可重新扫描" else ""
                     Text(
                         text = if (result.truncated) {
-                            "扫描于 ${Formatters.formatDateTime(result.scannedAtMillis)} · 结果已截断"
+                            "扫描于 ${Formatters.formatDateTime(result.scannedAtMillis)} · 结果已截断$cacheSuffix"
                         } else {
-                            "扫描于 ${Formatters.formatDateTime(result.scannedAtMillis)} · 共 ${result.totalFiles} 个文件 · 已跳过受保护目录"
+                            "扫描于 ${Formatters.formatDateTime(result.scannedAtMillis)} · 共 ${result.totalFiles} 个文件 · 已跳过受保护目录$cacheSuffix"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted,

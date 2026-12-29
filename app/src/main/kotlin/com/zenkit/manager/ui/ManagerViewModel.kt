@@ -23,6 +23,7 @@ import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
+import com.zenkit.manager.domain.model.ScanCacheStore
 import com.zenkit.manager.domain.model.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +43,7 @@ class ManagerViewModel(
     private val appRepository: AppRepository,
     private val deviceStatusProvider: DeviceStatusProvider,
     private val cleanupHistoryStore: CleanupHistoryStore,
+    private val scanCacheStore: ScanCacheStore,
     private val clock: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val ownsScope: Boolean = true,
@@ -61,6 +63,7 @@ class ManagerViewModel(
     init {
         loadSettings()
         loadCleanupHistory()
+        loadCachedScan()
         refreshOverview()
         refreshApps()
     }
@@ -81,6 +84,28 @@ class ManagerViewModel(
         scope.launch {
             val loaded = runCatching { cleanupHistoryStore.load() }.getOrDefault(emptyList())
             _state.update { it.copy(cleanupHistory = loaded) }
+        }
+    }
+
+    /** 启动时读入上次扫描结果缓存，避免进入存储页时先等待全盘扫描。 */
+    private fun loadCachedScan() {
+        scope.launch {
+            val cached = runCatching { scanCacheStore.load() }.getOrNull() ?: return@launch
+            _state.update { current ->
+                if (current.scan.result == null && !current.scan.scanning && !current.scan.hasScanned) {
+                    current.copy(
+                        scan = ScanState(
+                            scanning = false,
+                            result = cached,
+                            error = null,
+                            hasScanned = true,
+                            fromCache = true,
+                        ),
+                    )
+                } else {
+                    current
+                }
+            }
         }
     }
 
@@ -247,9 +272,11 @@ class ManagerViewModel(
                             result = scanResult,
                             error = null,
                             hasScanned = true,
+                            fromCache = false,
                         ),
                     )
                 }
+                runCatching { scanCacheStore.save(scanResult) }
             }.onFailure { error ->
                 _state.update {
                     it.copy(
@@ -391,6 +418,7 @@ class ManagerViewModel(
                     appRepository = container.appRepository,
                     deviceStatusProvider = container.deviceStatusProvider,
                     cleanupHistoryStore = container.cleanupHistoryStore,
+                    scanCacheStore = container.scanCacheStore,
                 )
             }
         }

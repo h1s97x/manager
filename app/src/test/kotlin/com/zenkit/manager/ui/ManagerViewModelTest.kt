@@ -26,6 +26,7 @@ import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.InstalledAppInfo
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
+import com.zenkit.manager.domain.model.ScanCacheStore
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageScanResult
 import com.zenkit.manager.domain.model.ThemeMode
@@ -59,6 +60,23 @@ class ManagerViewModelTest {
         override suspend fun save(records: List<CleanupRecord>) {
             saveCount += 1
             stored = records
+        }
+    }
+
+    private class FakeScanCacheStore(
+        var stored: StorageScanResult? = null,
+    ) : ScanCacheStore {
+        var loadCount = 0
+        var saveCount = 0
+        var failLoad = false
+        override suspend fun load(): StorageScanResult? {
+            loadCount += 1
+            if (failLoad) error("读取失败")
+            return stored
+        }
+        override suspend fun save(result: StorageScanResult) {
+            saveCount += 1
+            stored = result
         }
     }
 
@@ -202,6 +220,7 @@ class ManagerViewModelTest {
         val apps: FakeApps,
         val device: FakeDevice,
         val history: FakeCleanupHistoryStore,
+        val cache: FakeScanCacheStore,
     )
 
     private fun fixture(
@@ -214,6 +233,8 @@ class ManagerViewModelTest {
         ),
         exact: Boolean = true,
         initialHistory: List<CleanupRecord> = emptyList(),
+        initialCached: StorageScanResult? = null,
+        failCacheLoad: Boolean = false,
         now: Long = 1_700_000_500_000L,
     ): Fixture {
         val settings = FakeSettingsStore(initialSettings)
@@ -223,6 +244,7 @@ class ManagerViewModelTest {
         val apps = FakeApps(AppLoadResult(appList, exact))
         val device = FakeDevice(overview)
         val history = FakeCleanupHistoryStore(initialHistory)
+        val cache = FakeScanCacheStore(initialCached).apply { failLoad = failCacheLoad }
         val vm = ManagerViewModel(
             settingsStore = settings,
             storageAccess = access,
@@ -231,11 +253,12 @@ class ManagerViewModelTest {
             appRepository = apps,
             deviceStatusProvider = device,
             cleanupHistoryStore = history,
+            scanCacheStore = cache,
             clock = { now },
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
-        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history)
+        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history, cache)
     }
 
     @Test
@@ -533,6 +556,63 @@ class ManagerViewModelTest {
         assertTrue(f.viewModel.state.value.cleanupHistory.isEmpty())
         assertTrue(f.history.stored.isEmpty())
         assertEquals(0, f.history.saveCount)
+    }
+
+    @Test
+    fun initLoadsCachedScanAndSkipsScanWhenOpeningStorageTab() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialCached = sampleScan)
+        val loaded = f.viewModel.state.value.scan
+        assertEquals(sampleScan, loaded.result)
+        assertTrue(loaded.hasScanned)
+        assertTrue(loaded.fromCache)
+        assertFalse(loaded.scanning)
+        assertEquals(1, f.cache.loadCount)
+        f.viewModel.selectTab(ManagerTab.STORAGE)
+        assertEquals(0, f.scanner.calls)
+        assertEquals(sampleScan, f.viewModel.state.value.scan.result)
+        assertTrue(f.viewModel.state.value.scan.fromCache)
+    }
+
+    @Test
+    fun successfulScanSavesCacheAndClearsFromCache() {
+        val fresh = sampleScan.copy(totalFiles = 9, scannedAtMillis = 1_700_001_000_000L)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialCached = sampleScan)
+        f.scanner.result = fresh
+        f.viewModel.startScan()
+        val scan = f.viewModel.state.value.scan
+        assertEquals(1, f.scanner.calls)
+        assertEquals(fresh, scan.result)
+        assertFalse(scan.fromCache)
+        assertFalse(scan.scanning)
+        assertEquals(1, f.cache.saveCount)
+        assertEquals(fresh, f.cache.stored)
+    }
+
+    @Test
+    fun failedRescanKeepsCachedResultAndDoesNotOverwriteCache() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialCached = sampleScan)
+        f.scanner.failure = IllegalStateException("扫描失败")
+        f.viewModel.startScan()
+        val scan = f.viewModel.state.value.scan
+        assertEquals(sampleScan, scan.result)
+        assertTrue(scan.fromCache)
+        assertEquals("扫描失败", scan.error)
+        assertEquals(0, f.cache.saveCount)
+        assertEquals(sampleScan, f.cache.stored)
+    }
+
+    @Test
+    fun cacheLoadFailureIsIgnoredAndScanStillRuns() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, failCacheLoad = true)
+        val state = f.viewModel.state.value
+        assertEquals(1, f.cache.loadCount)
+        assertNull(state.scan.result)
+        assertFalse(state.scan.hasScanned)
+        assertNull(state.scan.error)
+        f.viewModel.selectTab(ManagerTab.STORAGE)
+        assertEquals(1, f.scanner.calls)
+        assertNotNull(f.viewModel.state.value.scan.result)
+        assertEquals(1, f.cache.saveCount)
     }
 
     @Test

@@ -39,6 +39,7 @@ data class ScanState(
     val result: StorageScanResult? = null,
     val error: String? = null,
     val hasScanned: Boolean = false,
+    val fromCache: Boolean = false,
 )
 
 data class AppsState(
