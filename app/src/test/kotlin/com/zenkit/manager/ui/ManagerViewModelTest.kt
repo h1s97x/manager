@@ -80,6 +80,7 @@ class ManagerViewModelTest {
 
     private class FakeScanCacheStore(
         var stored: StorageScanResult? = null,
+        var loadGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
     ) : ScanCacheStore {
         var loadCount = 0
         var saveCount = 0
@@ -87,6 +88,7 @@ class ManagerViewModelTest {
         override suspend fun load(): StorageScanResult? {
             loadCount += 1
             if (failLoad) error("读取失败")
+            loadGate?.await()
             return stored
         }
         override suspend fun save(result: StorageScanResult) {
@@ -268,6 +270,7 @@ class ManagerViewModelTest {
         initialHistory: List<CleanupRecord> = emptyList(),
         initialCached: StorageScanResult? = null,
         failCacheLoad: Boolean = false,
+        cacheLoadGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
         now: Long = 1_700_000_500_000L,
     ): Fixture {
         val settings = FakeSettingsStore(initialSettings)
@@ -277,7 +280,7 @@ class ManagerViewModelTest {
         val apps = FakeApps(AppLoadResult(appList, exact))
         val device = FakeDevice(overview)
         val history = FakeCleanupHistoryStore(initialHistory)
-        val cache = FakeScanCacheStore(initialCached).apply { failLoad = failCacheLoad }
+        val cache = FakeScanCacheStore(initialCached, cacheLoadGate).apply { failLoad = failCacheLoad }
         val vm = ManagerViewModel(
             settingsStore = settings,
             storageAccess = access,
@@ -1160,5 +1163,104 @@ class ManagerViewModelTest {
         assertEquals(800L, f.viewModel.state.value.overview.overview?.memory?.availableBytes)
         assertFalse(f.viewModel.state.value.overview.loading)
         assertNull(f.viewModel.state.value.overview.error)
+    }
+
+    @Test
+    fun cachedScanLoadedAfterFreshScanDoesNotOverwriteNewerResult() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val fresh = sampleScan.copy(totalFiles = 9, scannedAtMillis = 1_700_001_000_000L)
+        val f = fixture(
+            initialMode = StorageAccessMode.ALL_FILES,
+            initialCached = sampleScan,
+            cacheLoadGate = gate,
+        )
+        // 缓存仍在异步读取时先完成一次新扫描。
+        assertNull(f.viewModel.state.value.scan.result)
+        f.scanner.result = fresh
+        f.viewModel.startScan()
+        assertEquals(fresh, f.viewModel.state.value.scan.result)
+
+        gate.complete(Unit)
+        val scan = f.viewModel.state.value.scan
+        assertEquals(fresh, scan.result)
+        assertFalse(scan.fromCache)
+        assertTrue(scan.hasScanned)
+    }
+
+    @Test
+    fun onResumeDoesNotRescanWhenResultExistsAndPermissionUnchanged() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        assertEquals(1, f.scanner.calls)
+        f.viewModel.onResume()
+        assertEquals(1, f.scanner.calls)
+        assertFalse(f.viewModel.state.value.scan.scanning)
+    }
+
+    @Test
+    fun selectAppsTabWithExistingListDoesNotReload() {
+        val f = fixture()
+        assertEquals(1, f.apps.calls)
+        f.viewModel.selectTab(ManagerTab.APPS)
+        assertEquals(1, f.apps.calls)
+    }
+
+    @Test
+    fun selectTabClosesOpenDetailRoute() {
+        val f = fixture()
+        f.viewModel.openRoute(ManagerRoute.CategoryDetail(StorageCategory.IMAGES))
+        f.viewModel.selectTab(ManagerTab.HOME)
+        assertNull(f.viewModel.state.value.route)
+        assertEquals(ManagerTab.HOME, f.viewModel.state.value.tab)
+    }
+
+    @Test
+    fun startScanWithoutPermissionClearsPreviousErrorAndDoesNotScan() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.failure = IllegalStateException("扫描失败")
+        f.viewModel.startScan()
+        assertEquals("扫描失败", f.viewModel.state.value.scan.error)
+
+        f.access.mode = StorageAccessMode.NONE
+        val callsBefore = f.scanner.calls
+        f.viewModel.startScan()
+        val state = f.viewModel.state.value
+        assertEquals(callsBefore, f.scanner.calls)
+        assertEquals(StorageAccessMode.NONE, state.accessMode)
+        assertFalse(state.scan.scanning)
+        assertNull(state.scan.error)
+    }
+
+    @Test
+    fun deleteFileFromNonFileDetailRouteKeepsRoute() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        val route = ManagerRoute.CategoryDetail(StorageCategory.PACKAGES)
+        f.viewModel.openRoute(route)
+        f.viewModel.deleteFile(sampleFile)
+        assertEquals(route, f.viewModel.state.value.route)
+        assertEquals(listOf(sampleFile.path), f.cleaner.deleted)
+    }
+
+    @Test
+    fun refreshAppsPreservesSearchQueryFilterAndSort() {
+        val f = fixture()
+        f.viewModel.changeAppQuery("user")
+        f.viewModel.changeAppFilter(AppFilter.USER)
+        f.viewModel.changeAppSort(AppSort.NAME)
+        f.apps.result = AppLoadResult(
+            listOf(
+                app("com.example.user", "用户应用", 300L),
+                app("com.example.other", "其他应用", 50L),
+            ),
+            true,
+        )
+        f.viewModel.refreshApps()
+        val apps = f.viewModel.state.value.apps
+        assertEquals("user", apps.query)
+        assertEquals(AppFilter.USER, apps.filter)
+        assertEquals(AppSort.NAME, apps.sort)
+        assertTrue(apps.searching)
+        assertEquals(listOf("com.example.user"), apps.visibleApps.map { it.packageName })
     }
 }
