@@ -4,7 +4,10 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.domain.StorageAccessMode
@@ -29,12 +35,13 @@ import com.zenkit.manager.ui.ManagerViewModel
 import com.zenkit.manager.ui.components.IconBadge
 import com.zenkit.manager.ui.components.InlineNotice
 import com.zenkit.manager.ui.components.ManagerCard
-import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.PrimaryButton
 import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
+import com.zenkit.manager.ui.theme.ManagerIcon
+import com.zenkit.manager.ui.theme.ManagerTone
 import com.zenkit.manager.ui.theme.staggeredEntrance
 
 @Composable
@@ -43,6 +50,7 @@ fun PermissionScreen(
     viewModel: ManagerViewModel,
 ) {
     val palette = LocalManagerColors.current
+    val accentTone = ManagerTone(palette.accentSoft, palette.onAccentSoft)
     val needsAllFiles = state.requiredMode == StorageAccessMode.ALL_FILES
     val legacyPermissions = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -64,7 +72,7 @@ fun PermissionScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 28.dp),
     ) {
-        ManagerTopBar(title = "存储权限", subtitle = "权限引导")
+        ManagerTopBar(title = "存储权限", subtitle = "权限引导", large = true)
 
         Column(
             modifier = Modifier.padding(horizontal = 20.dp),
@@ -73,21 +81,34 @@ fun PermissionScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
+                    .padding(top = 4.dp)
                     .staggeredEntrance(0),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                IconBadge(
-                    glyph = ManagerGlyph.SHIELD,
-                    tint = MaterialTheme.colorScheme.primary,
-                    size = 82.dp,
-                    iconSize = 40.dp,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(116.dp)
+                        .background(palette.accentSoft.copy(alpha = 0.42f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(82.dp)
+                            .background(
+                                Brush.linearGradient(listOf(palette.accentSoft, palette.accentSoftEnd)),
+                                CircleShape,
+                            )
+                            .border(1.dp, palette.onAccentSoft.copy(alpha = 0.10f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ManagerIcon(glyph = ManagerGlyph.SHIELD, size = 38.dp, tint = palette.onAccentSoft)
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
                 Text(
                     text = "开启存储权限",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = palette.text,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -108,7 +129,7 @@ fun PermissionScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(
                             glyph = ManagerGlyph.INFO,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tone = accentTone,
                             size = 34.dp,
                             iconSize = 18.dp,
                         )
@@ -116,7 +137,7 @@ fun PermissionScreen(
                         Text(
                             text = "权限用途",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = palette.text,
                         )
                     }
                     Spacer(Modifier.height(10.dp))
@@ -129,12 +150,21 @@ fun PermissionScreen(
 
             ManagerCard(modifier = Modifier.staggeredEntrance(2)) {
                 Column {
-                    Text(
-                        text = "授权步骤",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(
+                            glyph = ManagerGlyph.CHECK,
+                            tone = accentTone,
+                            size = 34.dp,
+                            iconSize = 18.dp,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "授权步骤",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.text,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
                     if (needsAllFiles) {
                         PermissionStep(1, "点击下方「前往授权设置」")
                         PermissionStep(2, "在系统页面找到「手机管家」，打开「允许访问所有文件」开关")
@@ -194,28 +224,38 @@ private fun PermissionReason(text: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = palette.body,
         )
     }
 }
 
 @Composable
 private fun PermissionStep(index: Int, text: String) {
+    val palette = LocalManagerColors.current
     Row(
-        modifier = Modifier.padding(vertical = 5.dp),
+        modifier = Modifier.padding(vertical = 6.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Text(
-            text = "$index",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.width(20.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .background(palette.accentSoft, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "$index",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.onAccentSoft,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            color = palette.body,
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = 2.dp),
         )
     }
 }

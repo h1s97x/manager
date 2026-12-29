@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.BuildConfig
-import com.zenkit.manager.domain.PermissionPolicy
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.ui.ManagerTab
@@ -27,12 +26,15 @@ import com.zenkit.manager.ui.ManagerViewModel
 import com.zenkit.manager.ui.components.IconBadge
 import com.zenkit.manager.ui.components.ManagerCard
 import com.zenkit.manager.ui.components.ManagerChip
-import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
+import com.zenkit.manager.ui.theme.ManagerIcon
+import com.zenkit.manager.ui.theme.ManagerTone
 import com.zenkit.manager.ui.theme.staggeredEntrance
+import com.zenkit.manager.ui.theme.successTone
+import com.zenkit.manager.ui.theme.warningTone
 
 @Composable
 fun SettingsScreen(
@@ -40,13 +42,14 @@ fun SettingsScreen(
     viewModel: ManagerViewModel,
 ) {
     val palette = LocalManagerColors.current
+    val accentTone = ManagerTone(palette.accentSoft, palette.onAccentSoft)
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp),
     ) {
-        ManagerTopBar(title = "设置", subtitle = "外观、权限与隐私")
+        ManagerTopBar(title = "设置", subtitle = "外观、权限与隐私", large = true)
 
         Column(
             modifier = Modifier.padding(horizontal = 20.dp),
@@ -63,14 +66,14 @@ fun SettingsScreen(
                                     ThemeMode.LIGHT -> ManagerGlyph.SUN
                                     ThemeMode.DARK -> ManagerGlyph.MOON
                                 },
-                                tint = MaterialTheme.colorScheme.primary,
+                                tone = accentTone,
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     text = "主题外观",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
@@ -119,14 +122,14 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBadge(
                                 glyph = ManagerGlyph.SHIELD,
-                                tint = if (state.accessMode == StorageAccessMode.NONE) palette.warning else palette.success,
+                                tone = if (state.accessMode == StorageAccessMode.NONE) warningTone(palette) else successTone(palette),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     text = "存储访问权限",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
@@ -141,7 +144,7 @@ fun SettingsScreen(
                             }
                             ManagerIcon(
                                 glyph = ManagerGlyph.CHEVRON_RIGHT,
-                                size = 20.dp,
+                                size = 18.dp,
                                 tint = palette.muted,
                             )
                         }
@@ -151,14 +154,14 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBadge(
                                 glyph = ManagerGlyph.USAGE,
-                                tint = if (state.hasUsageAccess) palette.success else MaterialTheme.colorScheme.primary,
+                                tone = if (state.hasUsageAccess) successTone(palette) else accentTone,
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     text = "应用精确大小",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
@@ -173,7 +176,7 @@ fun SettingsScreen(
                             }
                             ManagerIcon(
                                 glyph = ManagerGlyph.CHEVRON_RIGHT,
-                                size = 20.dp,
+                                size = 18.dp,
                                 tint = palette.muted,
                             )
                         }
@@ -188,14 +191,14 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBadge(
                                 glyph = ManagerGlyph.LOCK,
-                                tint = palette.success,
+                                tone = successTone(palette),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     text = "隐私说明",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
@@ -219,14 +222,14 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(
                             glyph = ManagerGlyph.DEVICE,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tone = accentTone,
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 text = "手机管家",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = palette.text,
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
@@ -250,10 +253,11 @@ fun SettingsScreen(
 
 @Composable
 private fun PrivacyLine(text: String) {
+    val palette = LocalManagerColors.current
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = palette.body,
         modifier = Modifier.padding(vertical = 4.dp),
     )
 }
