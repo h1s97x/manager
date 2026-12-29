@@ -1,5 +1,19 @@
 main:
   push:
+    # 推送到 main 触发：编译并运行单元测试（共享库 zenkit-common 走 JitPack 坐标解析）
+    - name: build-and-test
+      docker:
+        build:
+          dockerfile: ./ci/android.Dockerfile
+      volumes:
+        - gradle:/root/.gradle:copy-on-write
+      stages:
+        - name: build and unit test
+          script: |
+            set -e
+            chmod +x ./gradlew
+            ./gradlew :app:testDebugUnitTest :app:assembleDebug \
+              --no-daemon --console=plain
     - name: manager-skeleton-check
       docker:
         image: ubuntu:24.04
