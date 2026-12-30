@@ -13,6 +13,8 @@ import com.zenkit.manager.domain.model.CleanupPlanner
 import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.CleanupStats
 import com.zenkit.manager.domain.model.DeviceOverview
+import com.zenkit.manager.domain.model.DuplicateFinder
+import com.zenkit.manager.domain.model.DuplicateGroup
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.InstalledAppInfo
 import com.zenkit.manager.domain.model.ManagerSettings
@@ -49,6 +51,18 @@ data class ScanState(
     val fromCache: Boolean = false,
     val errorResId: Int? = null,
 )
+
+/** 重复文件查找状态：由用户触发，按当前扫描结果比对文件内容指纹。 */
+data class DuplicateState(
+    val scanning: Boolean = false,
+    val hasSearched: Boolean = false,
+    val groups: List<DuplicateGroup> = emptyList(),
+    val error: String? = null,
+    val errorResId: Int? = null,
+) {
+    val totalFiles: Int get() = DuplicateFinder.totalFiles(groups)
+    val wastedBytes: Long get() = DuplicateFinder.wastedBytes(groups)
+}
 
 data class AppsState(
     val loading: Boolean = true,
@@ -107,6 +121,7 @@ data class ManagerUiState(
     val hasUsageAccess: Boolean = false,
     val overview: OverviewState = OverviewState(),
     val scan: ScanState = ScanState(),
+    val duplicates: DuplicateState = DuplicateState(),
     val apps: AppsState = AppsState(),
     val cleaningKind: CleanupKind? = null,
     val cleanupHistory: List<CleanupRecord> = emptyList(),

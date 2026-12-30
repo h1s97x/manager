@@ -26,6 +26,8 @@ import com.zenkit.manager.domain.model.CleanupItemKind
 import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.CleanupPlanner
 import com.zenkit.manager.domain.model.CleanupRecord
+import com.zenkit.manager.domain.model.DuplicateFinder
+import com.zenkit.manager.domain.model.DuplicateHasher
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.ManagerSettings
@@ -59,6 +61,7 @@ class ManagerViewModel(
     private val cleanupHistoryStore: CleanupHistoryStore,
     private val scanCacheStore: ScanCacheStore,
     private val recycleBin: RecycleBin,
+    private val duplicateHasher: DuplicateHasher,
     private val clock: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val ownsScope: Boolean = true,
@@ -76,6 +79,7 @@ class ManagerViewModel(
     private var messageSeq = 0L
     private var appsRequestSeq = 0L
     private var overviewRequestSeq = 0L
+    private var duplicatesRequestSeq = 0L
 
     init {
         loadSettings()
@@ -111,6 +115,7 @@ class ManagerViewModel(
             val cached = runCatching { scanCacheStore.load() }.getOrNull() ?: return@launch
             _state.update { current ->
                 if (current.scan.result == null && !current.scan.scanning && !current.scan.hasScanned) {
+                    duplicatesRequestSeq += 1
                     current.copy(
                         scan = ScanState(
                             scanning = false,
@@ -119,6 +124,7 @@ class ManagerViewModel(
                             hasScanned = true,
                             fromCache = true,
                         ),
+                        duplicates = DuplicateState(),
                         selectedCleanupIds = pruneSelection(current, cached),
                     )
                 } else {
@@ -332,10 +338,12 @@ class ManagerViewModel(
             }
             return
         }
+        duplicatesRequestSeq += 1
         _state.update {
             it.copy(
                 accessMode = mode,
                 scan = it.scan.copy(scanning = true, error = null, errorResId = null),
+                duplicates = DuplicateState(),
             )
         }
         val limits = _state.value.settings.scanMode.limits
@@ -363,6 +371,43 @@ class ManagerViewModel(
                             error = errorMessage(error, "扫描失败，请稍后重试"),
                             hasScanned = true,
                             errorResId = errorFallbackId(error, R.string.error_scan_failed),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 按当前扫描结果查找重复文件：先按大小筛出可能重复的候选，再比对内容指纹。
+     * 同一时间只允许一次查找；重新扫描会使旧结果失效，进行中的查找结果也会被丢弃。
+     */
+    fun findDuplicates() {
+        val current = _state.value
+        if (current.duplicates.scanning || current.cleaning || current.scan.scanning) return
+        val result = current.scan.result ?: return
+        val requestId = ++duplicatesRequestSeq
+        val candidates = DuplicateFinder.candidates(result.files)
+        if (candidates.isEmpty()) {
+            _state.update { it.copy(duplicates = DuplicateState(hasSearched = true)) }
+            return
+        }
+        _state.update { it.copy(duplicates = DuplicateState(scanning = true, hasSearched = true)) }
+        scope.launch {
+            val outcome = runCatching { duplicateHasher.hashes(candidates) }
+            if (requestId != duplicatesRequestSeq) return@launch
+            outcome.onSuccess { digests ->
+                val groups = DuplicateFinder.groups(result.files, digests)
+                _state.update {
+                    it.copy(duplicates = DuplicateState(hasSearched = true, groups = groups))
+                }
+            }.onFailure { error ->
+                _state.update {
+                    it.copy(
+                        duplicates = DuplicateState(
+                            hasSearched = true,
+                            error = errorMessage(error, "重复文件查找失败"),
+                            errorResId = errorFallbackId(error, R.string.error_duplicate_scan_failed),
                         ),
                     )
                 }
@@ -898,11 +943,13 @@ class ManagerViewModel(
         if (current.settings.scanMode == mode) return
         val updated = current.settings.copy(scanMode = mode)
         val idle = !current.scan.scanning && !current.cleaning
+        if (idle) duplicatesRequestSeq += 1
         _state.update {
             if (idle) {
                 it.copy(
                     settings = updated,
                     scan = ScanState(),
+                    duplicates = DuplicateState(),
                     selectedCleanupIds = emptySet(),
                     cleanupOutcome = null,
                 )
@@ -1077,6 +1124,7 @@ class ManagerViewModel(
                     cleanupHistoryStore = container.cleanupHistoryStore,
                     scanCacheStore = container.scanCacheStore,
                     recycleBin = container.recycleBin,
+                    duplicateHasher = container.duplicateHasher,
                 )
             }
         }

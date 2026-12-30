@@ -146,24 +146,33 @@ fun StorageScreen(
                             viewModel.openRoute(ManagerRoute.FileDetail(record))
                         },
                     )
+                    DuplicateFilesSection(
+                        state = state,
+                        viewModel = viewModel,
+                        result = result,
+                        onOpenFile = { record ->
+                            viewModel.openRoute(ManagerRoute.FileDetail(record))
+                        },
+                        modifier = Modifier.staggeredEntrance(3),
+                    )
                     CleanupSuggestionsSection(
                         state = state,
                         viewModel = viewModel,
                         result = result,
-                        modifier = Modifier.staggeredEntrance(3),
+                        modifier = Modifier.staggeredEntrance(4),
                     )
                     val outcome = state.cleanupOutcome
                     if (outcome != null) {
                         CleanupOutcomeCard(
                             outcome = outcome,
                             onDismiss = viewModel::dismissCleanupOutcome,
-                            modifier = Modifier.staggeredEntrance(3),
+                            modifier = Modifier.staggeredEntrance(4),
                         )
                     }
                     RecycleBinSection(
                         state = state,
                         viewModel = viewModel,
-                        modifier = Modifier.staggeredEntrance(4),
+                        modifier = Modifier.staggeredEntrance(5),
                     )
                     InlineNotice(
                         text = stringResource(R.string.storage_cache_permission_notice),

@@ -45,6 +45,7 @@
     <string name="error_device_status">设备状态读取失败</string>
     <string name="error_load_apps">应用列表读取失败</string>
     <string name="error_scan_failed">扫描失败，请稍后重试</string>
+    <string name="error_duplicate_scan_failed">重复文件查找失败</string>
     <string name="msg_deleted_file">已删除 %1$s，释放 %2$s</string>
     <string name="msg_delete_failed_no_permission">删除失败：可能没有写入权限</string>
     <string name="msg_delete_failed_unknown">删除失败：未知错误</string>
@@ -411,4 +412,14 @@
     <string name="sort_data_desc">按数据</string>
     <string name="app_detail_restricted_notice">系统限制：本应用无法直接清理其他应用的缓存与数据，请前往系统应用详情页清理。</string>
     <string name="app_detail_open_system_clean">前往系统应用详情页清理</string>
+    <string name="dup_title">重复文件</string>
+    <string name="dup_subtitle">按文件大小与 SHA-256 内容指纹比对相同文件</string>
+    <string name="dup_hint">每组保留任意 1 份，其余可点开详情后移入回收站；只比对同大小至少两份的文件，最多 2000 个候选。</string>
+    <string name="dup_action">查找重复文件</string>
+    <string name="dup_scanning">正在比对文件内容…</string>
+    <string name="dup_failed">查找失败：%1$s</string>
+    <string name="dup_empty">没有发现重复文件。</string>
+    <string name="dup_summary">%1$d 组，可节省 %2$s</string>
+    <string name="dup_group_meta">%1$d 份 · 每份 %2$s</string>
+    <string name="dup_group_savings">可节省 %1$s</string>
 </resources>

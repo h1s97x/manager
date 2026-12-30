@@ -45,6 +45,7 @@
     <string name="error_device_status">기기 상태를 읽지 못했습니다</string>
     <string name="error_load_apps">앱 목록을 불러오지 못했습니다</string>
     <string name="error_scan_failed">스캔하지 못했습니다. 잠시 후 다시 시도하세요</string>
+    <string name="error_duplicate_scan_failed">중복 파일 검색 실패</string>
     <string name="msg_deleted_file">%1$s 삭제 완료, %2$s 확보</string>
     <string name="msg_delete_failed_no_permission">삭제하지 못했습니다: 쓰기 권한이 없을 수 있습니다</string>
     <string name="msg_delete_failed_unknown">삭제하지 못했습니다: 알 수 없는 오류</string>
@@ -411,4 +412,14 @@
     <string name="sort_data_desc">데이터순</string>
     <string name="app_detail_restricted_notice">시스템 제한으로 다른 앱의 캐시와 데이터는 직접 정리할 수 없습니다. 시스템 앱 정보에서 정리하세요.</string>
     <string name="app_detail_open_system_clean">시스템 앱 정보에서 정리</string>
+    <string name="dup_title">중복 파일</string>
+    <string name="dup_subtitle">파일 크기와 SHA-256 콘텐츠 지문으로 같은 파일 찾기</string>
+    <string name="dup_hint">그룹마다 원하는 1개만 남기고 나머지는 상세에서 휴지통으로 이동할 수 있습니다. 크기가 같은 파일이 2개 이상일 때만 비교하며 최대 2000개 후보입니다.</string>
+    <string name="dup_action">중복 파일 찾기</string>
+    <string name="dup_scanning">파일 내용을 비교하는 중…</string>
+    <string name="dup_failed">검색 실패: %1$s</string>
+    <string name="dup_empty">중복 파일이 없습니다.</string>
+    <string name="dup_summary">%1$d개 그룹 · %2$s 절약 가능</string>
+    <string name="dup_group_meta">%1$d개 · 각 %2$s</string>
+    <string name="dup_group_savings">%1$s 절약 가능</string>
 </resources>

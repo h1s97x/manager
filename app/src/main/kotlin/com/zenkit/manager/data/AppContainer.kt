@@ -3,6 +3,7 @@ package com.zenkit.manager.data
 import android.content.Context
 import android.os.Environment
 import com.zenkit.manager.domain.model.CleanupHistoryStore
+import com.zenkit.manager.domain.model.DuplicateHasher
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.RecycleBin
 import com.zenkit.manager.domain.model.ScanCacheStore
@@ -29,6 +30,7 @@ class AppContainer(context: Context) {
         storageAccess.hasUsageAccess()
     }
     val deviceStatusProvider: DeviceStatusProvider = AndroidDeviceStatusProvider(appContext)
+    val duplicateHasher: DuplicateHasher = AndroidDuplicateHasher()
 
     /** 回收站目录按需创建；清单放在应用私有目录，回收站内容本身用「id-原文件名」命名。 */
     val recycleBin: RecycleBin = FileRecycleBin(

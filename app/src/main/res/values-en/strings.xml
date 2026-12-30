@@ -45,6 +45,7 @@
     <string name="error_device_status">Failed to read device status</string>
     <string name="error_load_apps">Failed to load app list</string>
     <string name="error_scan_failed">Scan failed. Please try again later</string>
+    <string name="error_duplicate_scan_failed">Failed to find duplicate files</string>
     <string name="msg_deleted_file">Deleted %1$s, freed %2$s</string>
     <string name="msg_delete_failed_no_permission">Delete failed: write permission may be missing</string>
     <string name="msg_delete_failed_unknown">Delete failed: unknown error</string>
@@ -411,4 +412,14 @@
     <string name="sort_data_desc">By data</string>
     <string name="app_detail_restricted_notice">System restriction: this app cannot clear other apps cache or data directly. Clear them from the system app info page.</string>
     <string name="app_detail_open_system_clean">Clear from system app info</string>
+    <string name="dup_title">Duplicate files</string>
+    <string name="dup_subtitle">Find identical files by size and SHA-256 content fingerprint</string>
+    <string name="dup_hint">Keep any one copy per group and tap the others to move them to the recycle bin; only files with the same size are compared, up to 2,000 candidates.</string>
+    <string name="dup_action">Find duplicate files</string>
+    <string name="dup_scanning">Comparing file contents…</string>
+    <string name="dup_failed">Search failed: %1$s</string>
+    <string name="dup_empty">No duplicate files found.</string>
+    <string name="dup_summary">%1$d groups · %2$s can be saved</string>
+    <string name="dup_group_meta">%1$d copies · %2$s each</string>
+    <string name="dup_group_savings">Save %1$s</string>
 </resources>

@@ -28,6 +28,7 @@ import com.zenkit.manager.domain.model.CleanupPlanner
 import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.DeviceOverview
 import com.zenkit.manager.domain.model.DeviceStorageStatus
+import com.zenkit.manager.domain.model.DuplicateHasher
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.InstalledAppInfo
@@ -92,6 +93,18 @@ class ManagerViewModelTest {
             saveFailure?.let { throw it }
             if (failSave) error("写入失败")
             stored = records
+        }
+    }
+
+    private class FakeDuplicateHasher(var digests: Map<String, String> = emptyMap()) : DuplicateHasher {
+        var failure: Throwable? = null
+        var calls = 0
+        val requested = mutableListOf<List<String>>()
+        override suspend fun hashes(files: List<FileRecord>): Map<String, String> {
+            calls += 1
+            requested += files.map { it.path }
+            failure?.let { throw it }
+            return digests
         }
     }
 
@@ -382,6 +395,7 @@ class ManagerViewModelTest {
         val history: FakeCleanupHistoryStore,
         val cache: FakeScanCacheStore,
         val bin: FakeRecycleBin,
+        val hasher: FakeDuplicateHasher,
     )
 
     private fun fixture(
@@ -409,6 +423,7 @@ class ManagerViewModelTest {
         val history = FakeCleanupHistoryStore(initialHistory)
         val cache = FakeScanCacheStore(initialCached, cacheLoadGate).apply { failLoad = failCacheLoad }
         val bin = FakeRecycleBin(initialTrash)
+        val hasher = FakeDuplicateHasher()
         val vm = ManagerViewModel(
             settingsStore = settings,
             storageAccess = access,
@@ -419,11 +434,12 @@ class ManagerViewModelTest {
             cleanupHistoryStore = history,
             scanCacheStore = cache,
             recycleBin = bin,
+            duplicateHasher = hasher,
             clock = { now },
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
-        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history, cache, bin)
+        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history, cache, bin, hasher)
     }
 
     @Test
@@ -832,6 +848,7 @@ class ManagerViewModelTest {
             cleanupHistoryStore = FakeCleanupHistoryStore(),
             scanCacheStore = FakeScanCacheStore(),
             recycleBin = FakeRecycleBin(),
+            duplicateHasher = FakeDuplicateHasher(),
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
@@ -854,6 +871,7 @@ class ManagerViewModelTest {
             cleanupHistoryStore = history.apply { failLoad = true },
             scanCacheStore = FakeScanCacheStore(),
             recycleBin = FakeRecycleBin(),
+            duplicateHasher = FakeDuplicateHasher(),
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
@@ -2171,5 +2189,99 @@ class ManagerViewModelTest {
         f.viewModel.emptyTrash()
         assertNull(f.viewModel.state.value.message)
         assertFalse(f.viewModel.state.value.trashBusy)
+    }
+
+    private fun dupFile(path: String, size: Long = 4_096L) = FileRecord(
+        path = path,
+        name = path.substringAfterLast('/'),
+        sizeBytes = size,
+        lastModified = 1_700_000_000_000L,
+        category = StorageCategory.OTHER,
+    )
+
+    @Test
+    fun findDuplicatesGroupsSameSizeFilesByDigestAndExplainsSavings() {
+        val first = dupFile("/storage/emulated/0/Download/a.zip")
+        val copy = dupFile("/storage/emulated/0/Download/copy/a.zip")
+        val other = dupFile("/storage/emulated/0/Download/b.zip")
+        val unique = dupFile("/storage/emulated/0/Documents/only.txt", 100L)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = sampleScan.copy(files = listOf(first, copy, other, unique))
+        f.viewModel.startScan()
+        f.hasher.digests = mapOf(
+            first.path to "aaa",
+            copy.path to " aaa ",
+            other.path to "bbb",
+        )
+
+        f.viewModel.findDuplicates()
+
+        val duplicates = f.viewModel.state.value.duplicates
+        assertFalse(duplicates.scanning)
+        assertTrue(duplicates.hasSearched)
+        assertNull(duplicates.error)
+        assertEquals(1, f.hasher.calls)
+        // 只把同大小且至少两份的文件交给哈希器，唯一大小文件不读取内容。
+        assertEquals(listOf(first.path, other.path, copy.path), f.hasher.requested.single())
+        assertEquals(1, duplicates.groups.size)
+        val group = duplicates.groups.single()
+        assertEquals(4_096L, group.sizeBytes)
+        assertEquals(listOf(first.path, copy.path), group.files.map { it.path })
+        assertEquals(4_096L, group.wastedBytes)
+        assertEquals(2, duplicates.totalFiles)
+        assertEquals(4_096L, duplicates.wastedBytes)
+    }
+
+    @Test
+    fun findDuplicatesSkipsHashingWhenNoSameSizeCandidatesExist() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = sampleScan.copy(
+            files = listOf(dupFile("/storage/emulated/0/Documents/only.txt", 100L)),
+        )
+        f.viewModel.startScan()
+        f.viewModel.findDuplicates()
+
+        assertEquals(0, f.hasher.calls)
+        val duplicates = f.viewModel.state.value.duplicates
+        assertTrue(duplicates.hasSearched)
+        assertTrue(duplicates.groups.isEmpty())
+        assertNull(duplicates.error)
+    }
+
+    @Test
+    fun findDuplicatesFailureFallsBackToLocalizedError() {
+        val first = dupFile("/storage/emulated/0/Download/a.zip")
+        val copy = dupFile("/storage/emulated/0/Download/copy/a.zip")
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = sampleScan.copy(files = listOf(first, copy))
+        f.viewModel.startScan()
+        f.hasher.failure = IllegalStateException("")
+
+        f.viewModel.findDuplicates()
+
+        val duplicates = f.viewModel.state.value.duplicates
+        assertFalse(duplicates.scanning)
+        assertTrue(duplicates.groups.isEmpty())
+        assertEquals("重复文件查找失败", duplicates.error)
+        assertEquals(R.string.error_duplicate_scan_failed, duplicates.errorResId)
+    }
+
+    @Test
+    fun startingNewScanClearsDuplicateResults() {
+        val first = dupFile("/storage/emulated/0/Download/a.zip")
+        val copy = dupFile("/storage/emulated/0/Download/copy/a.zip")
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = sampleScan.copy(files = listOf(first, copy))
+        f.viewModel.startScan()
+        f.hasher.digests = mapOf(first.path to "same", copy.path to "same")
+        f.viewModel.findDuplicates()
+        assertEquals(1, f.viewModel.state.value.duplicates.groups.size)
+
+        f.viewModel.startScan()
+
+        val duplicates = f.viewModel.state.value.duplicates
+        assertFalse(duplicates.hasSearched)
+        assertTrue(duplicates.groups.isEmpty())
+        assertFalse(f.viewModel.state.value.scan.scanning)
     }
 }

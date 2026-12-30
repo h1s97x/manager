@@ -45,6 +45,7 @@
     <string name="error_device_status">裝置狀態讀取失敗</string>
     <string name="error_load_apps">應用程式清單讀取失敗</string>
     <string name="error_scan_failed">掃描失敗，請稍後重試</string>
+    <string name="error_duplicate_scan_failed">重複檔案查找失敗</string>
     <string name="msg_deleted_file">已刪除 %1$s，釋放 %2$s</string>
     <string name="msg_delete_failed_no_permission">刪除失敗：可能沒有寫入權限</string>
     <string name="msg_delete_failed_unknown">刪除失敗：未知錯誤</string>
@@ -411,4 +412,14 @@
     <string name="sort_data_desc">按資料</string>
     <string name="app_detail_restricted_notice">系統限制：本應用程式無法直接清理其他應用的快取與資料，請前往系統應用程式詳情頁清理。</string>
     <string name="app_detail_open_system_clean">前往系統應用程式詳情頁清理</string>
+    <string name="dup_title">重複檔案</string>
+    <string name="dup_subtitle">依檔案大小與 SHA-256 內容指紋比對相同檔案</string>
+    <string name="dup_hint">每組保留任意 1 份，其餘可點開詳情後移入回收站；只比對同大小至少兩份的檔案，最多 2000 個候選。</string>
+    <string name="dup_action">查找重複檔案</string>
+    <string name="dup_scanning">正在比對檔案內容…</string>
+    <string name="dup_failed">查找失敗：%1$s</string>
+    <string name="dup_empty">沒有發現重複檔案。</string>
+    <string name="dup_summary">%1$d 組，可節省 %2$s</string>
+    <string name="dup_group_meta">%1$d 份 · 每份 %2$s</string>
+    <string name="dup_group_savings">可節省 %1$s</string>
 </resources>
