@@ -422,4 +422,14 @@
     <string name="dup_summary">%1$d グループ・%2$s 節約可能</string>
     <string name="dup_group_meta">%1$d 件 · 各 %2$s</string>
     <string name="dup_group_savings">%1$s 節約可能</string>
+    <string name="cleanup_item_ignore">無視</string>
+    <string name="msg_ignore_added">%1$s を無視しました。今後は提案されません</string>
+    <string name="msg_ignore_removed">無視リストから削除しました。再び提案されます</string>
+    <string name="msg_ignore_save_failed_unknown">無視リストの保存に失敗しました：不明なエラー</string>
+    <string name="msg_ignore_save_failed_reason">無視リストの保存に失敗しました：%1$s</string>
+    <string name="set_ignore_title">無視リスト</string>
+    <string name="set_ignore_summary">%1$d 件を無視中</string>
+    <string name="set_ignore_empty">まだ無視した項目はありません。ストレージ画面の整理提案で「無視」をタップすると提案されなくなります。</string>
+    <string name="set_ignore_hint">無視リストはこの端末にのみ保存され、最大 200 件です。削除すると次回のスキャンで再び提案されます。</string>
+    <string name="set_ignore_remove">削除</string>
 </resources>

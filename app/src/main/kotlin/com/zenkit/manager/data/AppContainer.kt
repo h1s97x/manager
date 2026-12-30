@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Environment
 import com.zenkit.manager.domain.model.CleanupHistoryStore
 import com.zenkit.manager.domain.model.DuplicateHasher
+import com.zenkit.manager.domain.model.IgnoreListStore
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.RecycleBin
 import com.zenkit.manager.domain.model.ScanCacheStore
@@ -21,6 +22,8 @@ class AppContainer(context: Context) {
         PreferencesManagerSettingsStore(keyValueStore)
     val cleanupHistoryStore: CleanupHistoryStore =
         PreferencesCleanupHistoryStore(keyValueStore)
+    val ignoreListStore: IgnoreListStore =
+        PreferencesIgnoreListStore(keyValueStore)
     val scanCacheStore: ScanCacheStore =
         FileScanCacheStore(File(appContext.cacheDir, FileScanCacheStore.FILE_NAME))
     val storageAccess: StorageAccessController = StorageAccess(appContext)

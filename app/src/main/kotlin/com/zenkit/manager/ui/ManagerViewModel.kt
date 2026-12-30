@@ -30,6 +30,8 @@ import com.zenkit.manager.domain.model.DuplicateFinder
 import com.zenkit.manager.domain.model.DuplicateHasher
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
+import com.zenkit.manager.domain.model.IgnoreListCodec
+import com.zenkit.manager.domain.model.IgnoreListStore
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.RecycleBin
@@ -59,6 +61,7 @@ class ManagerViewModel(
     private val appRepository: AppRepository,
     private val deviceStatusProvider: DeviceStatusProvider,
     private val cleanupHistoryStore: CleanupHistoryStore,
+    private val ignoreListStore: IgnoreListStore,
     private val scanCacheStore: ScanCacheStore,
     private val recycleBin: RecycleBin,
     private val duplicateHasher: DuplicateHasher,
@@ -84,6 +87,7 @@ class ManagerViewModel(
     init {
         loadSettings()
         loadCleanupHistory()
+        loadIgnoreList()
         loadCachedScan()
         refreshOverview()
         refreshApps()
@@ -106,6 +110,19 @@ class ManagerViewModel(
         scope.launch {
             val loaded = runCatching { cleanupHistoryStore.load() }.getOrDefault(emptyList())
             _state.update { it.copy(cleanupHistory = loaded) }
+        }
+    }
+
+    /** 读入本机的清理忽略名单；读取失败按空名单处理，不阻塞启动。 */
+    private fun loadIgnoreList() {
+        scope.launch {
+            val loaded = runCatching { ignoreListStore.load() }.getOrDefault(emptyList())
+            val sanitized = IgnoreListCodec.sanitize(loaded)
+            _state.update { current ->
+                val updated = current.copy(ignoredPaths = sanitized)
+                val result = current.scan.result ?: return@update updated
+                updated.copy(selectedCleanupIds = pruneSelection(updated, result))
+            }
         }
     }
 
@@ -138,7 +155,9 @@ class ManagerViewModel(
     private fun pruneSelection(current: ManagerUiState, result: StorageScanResult): Set<String> {
         val selected = current.selectedCleanupIds
         if (selected.isEmpty()) return selected
-        return selected.intersect(CleanupPlanner.items(result).map { it.id }.toSet())
+        return selected.intersect(
+            CleanupPlanner.visibleItems(result, current.ignoredPaths).map { it.id }.toSet(),
+        )
     }
 
     /** 读取回收站清单；读取失败时静默保持空列表，不打扰用户。 */
@@ -596,6 +615,58 @@ class ManagerViewModel(
         _state.update { it.copy(selectedCleanupIds = emptySet()) }
     }
 
+    /**
+     * 把一条清理建议加入忽略名单：后续扫描不再推荐它（含其子路径），
+     * 同时把它从当前勾选中移除并持久化到本机。
+     */
+    fun ignoreCleanupItem(path: String) {
+        val current = _state.value
+        val normalized = IgnoreListCodec.normalizePath(path)
+        if (!IgnoreListCodec.isAcceptable(normalized)) return
+        val updated = IgnoreListCodec.add(current.ignoredPaths, normalized)
+        if (updated == current.ignoredPaths) return
+        val result = current.scan.result
+        val selected = if (result == null) {
+            current.selectedCleanupIds
+        } else {
+            val visibleIds = CleanupPlanner.visibleItems(result, updated).map { it.id }.toSet()
+            current.selectedCleanupIds.intersect(visibleIds)
+        }
+        _state.update { it.copy(ignoredPaths = updated, selectedCleanupIds = selected) }
+        showMessage(
+            text = "已忽略 $normalized，后续扫描不再推荐",
+            resourceId = R.string.msg_ignore_added,
+            args = listOf(normalized),
+        )
+        persistIgnoreList(updated)
+    }
+
+    /** 把路径移出忽略名单：后续扫描会重新推荐它；没有变化时不提示。 */
+    fun removeIgnoredPath(path: String) {
+        val current = _state.value
+        val updated = IgnoreListCodec.remove(current.ignoredPaths, path)
+        if (updated == current.ignoredPaths) return
+        _state.update { it.copy(ignoredPaths = updated) }
+        showMessage(
+            text = "已移出忽略名单，后续会重新推荐",
+            resourceId = R.string.msg_ignore_removed,
+        )
+        persistIgnoreList(updated)
+    }
+
+    private fun persistIgnoreList(paths: List<String>) {
+        scope.launch {
+            runCatching { ignoreListStore.save(paths) }.onFailure { error ->
+                showSaveError(
+                    error,
+                    "忽略名单保存失败",
+                    R.string.msg_ignore_save_failed_unknown,
+                    R.string.msg_ignore_save_failed_reason,
+                )
+            }
+        }
+    }
+
     fun dismissCleanupOutcome() {
         if (_state.value.cleanupOutcome == null) return
         _state.update { it.copy(cleanupOutcome = null) }
@@ -609,7 +680,10 @@ class ManagerViewModel(
         val current = _state.value
         if (current.cleaning || current.scan.scanning || current.trashBusy) return
         val scanResult = current.scan.result ?: return
-        val items = CleanupPlanner.selected(CleanupPlanner.items(scanResult), current.selectedCleanupIds)
+        val items = CleanupPlanner.selected(
+            CleanupPlanner.visibleItems(scanResult, current.ignoredPaths),
+            current.selectedCleanupIds,
+        )
         if (items.isEmpty()) {
             showMessage(
                 text = "请先勾选要清理的项目",
@@ -1122,6 +1196,7 @@ class ManagerViewModel(
                     appRepository = container.appRepository,
                     deviceStatusProvider = container.deviceStatusProvider,
                     cleanupHistoryStore = container.cleanupHistoryStore,
+                    ignoreListStore = container.ignoreListStore,
                     scanCacheStore = container.scanCacheStore,
                     recycleBin = container.recycleBin,
                     duplicateHasher = container.duplicateHasher,

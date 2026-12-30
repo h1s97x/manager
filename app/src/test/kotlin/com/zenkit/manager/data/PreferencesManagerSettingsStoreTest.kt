@@ -2,6 +2,7 @@ package com.zenkit.manager.data
 
 import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.CleanupRecord
+import com.zenkit.manager.domain.model.IgnoreListCodec
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.ThemeMode
@@ -73,6 +74,35 @@ class PreferencesCleanupHistoryStoreTest {
         val backing = InMemoryKeyValueStore()
         backing.values[PreferencesCleanupHistoryStore.KEY_CLEANUP_HISTORY] = "broken"
         val store = PreferencesCleanupHistoryStore(backing)
+        assertTrue(store.load().isEmpty())
+    }
+}
+
+class PreferencesIgnoreListStoreTest {
+    @Test
+    fun loadsEmptyWhenNothingStored() = runBlocking {
+        val store = PreferencesIgnoreListStore(InMemoryKeyValueStore())
+        assertTrue(store.load().isEmpty())
+    }
+
+    @Test
+    fun persistsAndReloadsPaths() = runBlocking {
+        val backing = InMemoryKeyValueStore()
+        val store = PreferencesIgnoreListStore(backing)
+        val paths = listOf("/storage/emulated/0/Download/cache", "/storage/emulated/0/DCIM")
+        store.save(paths)
+        assertEquals(IgnoreListCodec.encode(paths), backing.values[PreferencesIgnoreListStore.KEY_IGNORE_PATHS])
+        assertEquals(paths, store.load())
+
+        store.save(emptyList())
+        assertTrue(store.load().isEmpty())
+    }
+
+    @Test
+    fun ignoresCorruptedStoredValue() = runBlocking {
+        val backing = InMemoryKeyValueStore()
+        backing.values[PreferencesIgnoreListStore.KEY_IGNORE_PATHS] = "broken"
+        val store = PreferencesIgnoreListStore(backing)
         assertTrue(store.load().isEmpty())
     }
 }

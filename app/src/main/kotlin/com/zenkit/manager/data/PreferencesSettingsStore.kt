@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import com.zenkit.manager.domain.model.CleanupHistoryCodec
 import com.zenkit.manager.domain.model.CleanupHistoryStore
 import com.zenkit.manager.domain.model.CleanupRecord
+import com.zenkit.manager.domain.model.IgnoreListCodec
+import com.zenkit.manager.domain.model.IgnoreListStore
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.SettingsCodec
@@ -57,5 +59,20 @@ class PreferencesCleanupHistoryStore(
 
     companion object {
         const val KEY_CLEANUP_HISTORY = "cleanup_history_v1"
+    }
+}
+
+class PreferencesIgnoreListStore(
+    private val store: KeyValueStore,
+) : IgnoreListStore {
+    override suspend fun load(): List<String> =
+        IgnoreListCodec.decode(store.getString(KEY_IGNORE_PATHS))
+
+    override suspend fun save(paths: List<String>) {
+        store.putString(KEY_IGNORE_PATHS, IgnoreListCodec.encode(paths))
+    }
+
+    companion object {
+        const val KEY_IGNORE_PATHS = "ignore_paths_v1"
     }
 }

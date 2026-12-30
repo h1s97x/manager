@@ -160,6 +160,10 @@ object CleanupPlanner {
     fun itemsOfKind(result: StorageScanResult, kind: CleanupItemKind): List<CleanupItem> =
         items(result).filter { it.kind == kind }
 
+    /** 过滤掉命中忽略名单（[ignoredPaths]）的建议，其余规则与 [items] 一致。 */
+    fun visibleItems(result: StorageScanResult, ignoredPaths: List<String>): List<CleanupItem> =
+        items(result).filterNot { IgnoreListCodec.isIgnored(ignoredPaths, it.path) }
+
     fun selected(items: List<CleanupItem>, ids: Set<String>): List<CleanupItem> =
         items.filter { it.id in ids }
 

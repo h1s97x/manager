@@ -59,8 +59,10 @@ import com.zenkit.manager.ui.localizedDateTime
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
+import com.zenkit.manager.ui.theme.ManagerShapes
 import com.zenkit.manager.ui.theme.ManagerTone
 import com.zenkit.manager.ui.theme.dangerTone
+import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.successTone
 import com.zenkit.manager.ui.theme.warningTone
 import com.zenkit.manager.ui.trashFailureLabel
@@ -163,6 +165,7 @@ fun CleanupSuggestionsSection(
                             ) ?: relativeDisplayPath(result.rootPath, item.path),
                             checked = item.id in selectedIds,
                             onToggle = { viewModel.toggleCleanupSelection(item.id) },
+                            onIgnore = { viewModel.ignoreCleanupItem(item.path) },
                         )
                     }
                 }
@@ -255,6 +258,7 @@ private fun CleanupItemRow(
     displayPath: String,
     checked: Boolean,
     onToggle: () -> Unit,
+    onIgnore: () -> Unit,
 ) {
     val palette = LocalManagerColors.current
     val kindText = cleanupItemKindLabel(item.kind)
@@ -319,6 +323,16 @@ private fun CleanupItemRow(
                     stringResource(R.string.cleanup_item_irreversible)
                 },
                 tone = if (item.reversible) successTone(palette) else dangerTone(palette),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.cleanup_item_ignore),
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.accent,
+                modifier = Modifier
+                    .clip(ManagerShapes.Pill)
+                    .pressClickable(role = Role.Button, pressedScale = 0.94f, onClick = onIgnore)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
     }

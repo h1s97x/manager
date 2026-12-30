@@ -31,6 +31,7 @@ import com.zenkit.manager.domain.model.DeviceStorageStatus
 import com.zenkit.manager.domain.model.DuplicateHasher
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
+import com.zenkit.manager.domain.model.IgnoreListStore
 import com.zenkit.manager.domain.model.InstalledAppInfo
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
@@ -105,6 +106,23 @@ class ManagerViewModelTest {
             requested += files.map { it.path }
             failure?.let { throw it }
             return digests
+        }
+    }
+
+    private class FakeIgnoreListStore(
+        var stored: List<String> = emptyList(),
+    ) : IgnoreListStore {
+        var failLoad = false
+        var saveCount = 0
+        var saveFailure: Throwable? = null
+        override suspend fun load(): List<String> {
+            if (failLoad) error("读取失败")
+            return stored
+        }
+        override suspend fun save(paths: List<String>) {
+            saveCount += 1
+            saveFailure?.let { throw it }
+            stored = paths
         }
     }
 
@@ -393,6 +411,7 @@ class ManagerViewModelTest {
         val apps: FakeApps,
         val device: FakeDevice,
         val history: FakeCleanupHistoryStore,
+        val ignore: FakeIgnoreListStore,
         val cache: FakeScanCacheStore,
         val bin: FakeRecycleBin,
         val hasher: FakeDuplicateHasher,
@@ -408,6 +427,7 @@ class ManagerViewModelTest {
         ),
         exact: Boolean = true,
         initialHistory: List<CleanupRecord> = emptyList(),
+        initialIgnored: List<String> = emptyList(),
         initialCached: StorageScanResult? = null,
         initialTrash: List<TrashEntry> = emptyList(),
         failCacheLoad: Boolean = false,
@@ -421,6 +441,7 @@ class ManagerViewModelTest {
         val apps = FakeApps(AppLoadResult(appList, exact))
         val device = FakeDevice(overview)
         val history = FakeCleanupHistoryStore(initialHistory)
+        val ignore = FakeIgnoreListStore(initialIgnored)
         val cache = FakeScanCacheStore(initialCached, cacheLoadGate).apply { failLoad = failCacheLoad }
         val bin = FakeRecycleBin(initialTrash)
         val hasher = FakeDuplicateHasher()
@@ -432,6 +453,7 @@ class ManagerViewModelTest {
             appRepository = apps,
             deviceStatusProvider = device,
             cleanupHistoryStore = history,
+            ignoreListStore = ignore,
             scanCacheStore = cache,
             recycleBin = bin,
             duplicateHasher = hasher,
@@ -439,7 +461,7 @@ class ManagerViewModelTest {
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
-        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history, cache, bin, hasher)
+        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history, ignore, cache, bin, hasher)
     }
 
     @Test
@@ -846,6 +868,7 @@ class ManagerViewModelTest {
             appRepository = FakeApps(AppLoadResult(listOf(app("com.example.user", "用户应用", 300L)), true)),
             deviceStatusProvider = FakeDevice(overview),
             cleanupHistoryStore = FakeCleanupHistoryStore(),
+            ignoreListStore = FakeIgnoreListStore(),
             scanCacheStore = FakeScanCacheStore(),
             recycleBin = FakeRecycleBin(),
             duplicateHasher = FakeDuplicateHasher(),
@@ -869,6 +892,7 @@ class ManagerViewModelTest {
             appRepository = FakeApps(AppLoadResult(listOf(app("com.example.user", "用户应用", 300L)), true)),
             deviceStatusProvider = FakeDevice(overview),
             cleanupHistoryStore = history.apply { failLoad = true },
+            ignoreListStore = FakeIgnoreListStore(),
             scanCacheStore = FakeScanCacheStore(),
             recycleBin = FakeRecycleBin(),
             duplicateHasher = FakeDuplicateHasher(),
@@ -2283,5 +2307,92 @@ class ManagerViewModelTest {
         assertFalse(duplicates.hasSearched)
         assertTrue(duplicates.groups.isEmpty())
         assertFalse(f.viewModel.state.value.scan.scanning)
+    }
+
+    @Test
+    fun ignoreCleanupItemHidesSuggestionPersistsAndDropsSelection() {
+        val f = fixture()
+        f.viewModel.startScan()
+        val target = f.viewModel.state.value.cleanupItems.first { it.kind == CleanupItemKind.CACHE_DIR }
+        f.viewModel.toggleCleanupSelection(target.id)
+        assertEquals(3, f.viewModel.state.value.cleanupItems.size)
+        assertEquals(setOf(target.id), f.viewModel.state.value.selectedCleanupIds)
+
+        f.viewModel.ignoreCleanupItem(target.path)
+
+        val state = f.viewModel.state.value
+        assertEquals(listOf(target.path), state.ignoredPaths)
+        assertEquals(2, state.cleanupItems.size)
+        assertTrue(state.cleanupItems.none { it.id == target.id })
+        assertTrue(state.selectedCleanupIds.isEmpty())
+        assertEquals(listOf(target.path), f.ignore.stored)
+        assertEquals(1, f.ignore.saveCount)
+        assertEquals(R.string.msg_ignore_added, state.message?.resourceId)
+        assertEquals(listOf(target.path), state.message?.args)
+
+        // 重复忽略同一路径不重复保存，也不改变提示序号。
+        val messageId = state.message?.id
+        f.viewModel.ignoreCleanupItem(target.path)
+        assertEquals(messageId, f.viewModel.state.value.message?.id)
+        assertEquals(1, f.ignore.saveCount)
+
+        // 重新扫描后忽略项仍然隐藏。
+        f.viewModel.startScan()
+        assertEquals(2, f.viewModel.state.value.cleanupItems.size)
+    }
+
+    @Test
+    fun removeIgnoredPathRestoresSuggestionAndPersists() {
+        val f = fixture()
+        f.viewModel.startScan()
+        val target = f.viewModel.state.value.cleanupItems.first { it.kind == CleanupItemKind.EMPTY_DIR }
+        f.viewModel.ignoreCleanupItem(target.path)
+        assertEquals(2, f.viewModel.state.value.cleanupItems.size)
+
+        f.viewModel.removeIgnoredPath(target.path)
+
+        val state = f.viewModel.state.value
+        assertTrue(state.ignoredPaths.isEmpty())
+        assertEquals(3, state.cleanupItems.size)
+        assertTrue(f.ignore.stored.isEmpty())
+        assertEquals(2, f.ignore.saveCount)
+        assertEquals(R.string.msg_ignore_removed, state.message?.resourceId)
+
+        // 不在名单里的路径移除时无提示、不再保存。
+        val messageId = state.message?.id
+        f.viewModel.removeIgnoredPath("/storage/emulated/0/not-there")
+        assertEquals(messageId, f.viewModel.state.value.message?.id)
+        assertEquals(2, f.ignore.saveCount)
+    }
+
+    @Test
+    fun ignoredPathsLoadedOnInitHideSuggestionsInCachedScan() {
+        val ignored = "/storage/emulated/0/Download"
+        val f = fixture(initialIgnored = listOf(ignored), initialCached = sampleScan)
+
+        val state = f.viewModel.state.value
+        assertEquals(listOf(ignored), state.ignoredPaths)
+        // Download 下的缓存目录与大文件都被隐藏，只剩空文件夹建议。
+        assertEquals(listOf(CleanupItemKind.EMPTY_DIR), state.cleanupItems.map { it.kind })
+        assertTrue(state.scan.fromCache)
+    }
+
+    @Test
+    fun ignoreListSaveFailureShowsLocalizedError() {
+        val f = fixture()
+        f.viewModel.startScan()
+        val target = f.viewModel.state.value.cleanupItems.first()
+        f.ignore.saveFailure = IllegalStateException("")
+
+        f.viewModel.ignoreCleanupItem(target.path)
+
+        val state = f.viewModel.state.value
+        assertEquals(listOf(target.path), state.ignoredPaths)
+        assertTrue(state.cleanupItems.none { it.id == target.id })
+        val message = state.message
+        assertNotNull(message)
+        assertTrue(message.isError)
+        assertEquals("忽略名单保存失败：未知错误", message.text)
+        assertEquals(R.string.msg_ignore_save_failed_unknown, message.resourceId)
     }
 }

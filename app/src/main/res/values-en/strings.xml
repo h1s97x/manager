@@ -422,4 +422,14 @@
     <string name="dup_summary">%1$d groups · %2$s can be saved</string>
     <string name="dup_group_meta">%1$d copies · %2$s each</string>
     <string name="dup_group_savings">Save %1$s</string>
+    <string name="cleanup_item_ignore">Ignore</string>
+    <string name="msg_ignore_added">Ignored %1$s; it will no longer be suggested</string>
+    <string name="msg_ignore_removed">Removed from the ignore list; it can be suggested again</string>
+    <string name="msg_ignore_save_failed_unknown">Failed to save the ignore list: unknown error</string>
+    <string name="msg_ignore_save_failed_reason">Failed to save the ignore list: %1$s</string>
+    <string name="set_ignore_title">Cleanup ignore list</string>
+    <string name="set_ignore_summary">%1$d ignored</string>
+    <string name="set_ignore_empty">Nothing ignored yet. Tap Ignore on a cleanup suggestion in Storage and it will no longer be suggested.</string>
+    <string name="set_ignore_hint">The ignore list is stored on this device only, up to 200 entries. Removing an entry lets it be suggested again.</string>
+    <string name="set_ignore_remove">Remove</string>
 </resources>

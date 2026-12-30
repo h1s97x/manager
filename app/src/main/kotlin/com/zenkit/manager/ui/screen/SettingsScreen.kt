@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.BuildConfig
 import com.zenkit.manager.R
@@ -297,6 +298,42 @@ fun SettingsScreen(
             }
 
             Column(Modifier.staggeredEntrance(5)) {
+                SectionHeader(
+                    title = stringResource(R.string.set_ignore_title),
+                    subtitle = if (state.ignoredPaths.isEmpty()) {
+                        null
+                    } else {
+                        stringResource(R.string.set_ignore_summary, state.ignoredPaths.size)
+                    },
+                )
+                ManagerCard {
+                    Column {
+                        if (state.ignoredPaths.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.set_ignore_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.muted,
+                            )
+                        } else {
+                            state.ignoredPaths.forEachIndexed { index, path ->
+                                if (index > 0) VerticalDivider(inset = 2.dp)
+                                IgnoredPathRow(
+                                    path = path,
+                                    onRemove = { viewModel.removeIgnoredPath(path) },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.set_ignore_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.muted,
+                        )
+                    }
+                }
+            }
+
+            Column(Modifier.staggeredEntrance(6)) {
                 SectionHeader(title = stringResource(R.string.set_about))
                 ManagerCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -456,4 +493,44 @@ private fun PrivacyLine(text: String) {
         color = palette.body,
         modifier = Modifier.padding(vertical = 4.dp),
     )
+}
+
+@Composable
+private fun IgnoredPathRow(
+    path: String,
+    onRemove: () -> Unit,
+) {
+    val palette = LocalManagerColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(
+            glyph = ManagerGlyph.SHIELD,
+            tone = warningTone(palette),
+            size = 34.dp,
+            iconSize = 17.dp,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = path,
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.body,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.set_ignore_remove),
+            style = MaterialTheme.typography.labelLarge,
+            color = palette.accent,
+            modifier = Modifier
+                .clip(ManagerShapes.Pill)
+                .pressClickable(role = Role.Button, pressedScale = 0.94f, onClick = onRemove)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
 }

@@ -422,4 +422,14 @@
     <string name="dup_summary">%1$d 組，可節省 %2$s</string>
     <string name="dup_group_meta">%1$d 份 · 每份 %2$s</string>
     <string name="dup_group_savings">可節省 %1$s</string>
+    <string name="cleanup_item_ignore">忽略</string>
+    <string name="msg_ignore_added">已忽略 %1$s，後續掃描不再推薦</string>
+    <string name="msg_ignore_removed">已移出忽略名單，後續會重新推薦</string>
+    <string name="msg_ignore_save_failed_unknown">忽略名單儲存失敗：未知錯誤</string>
+    <string name="msg_ignore_save_failed_reason">忽略名單儲存失敗：%1$s</string>
+    <string name="set_ignore_title">清理忽略名單</string>
+    <string name="set_ignore_summary">已忽略 %1$d 項</string>
+    <string name="set_ignore_empty">還沒有忽略任何清理建議。在儲存頁的清理建議裡點「忽略」，它就不會再被推薦。</string>
+    <string name="set_ignore_hint">忽略名單只儲存在本機，最多保留 200 條；移除後下次掃描會重新推薦。</string>
+    <string name="set_ignore_remove">移除</string>
 </resources>

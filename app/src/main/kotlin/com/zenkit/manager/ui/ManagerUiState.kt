@@ -125,6 +125,8 @@ data class ManagerUiState(
     val apps: AppsState = AppsState(),
     val cleaningKind: CleanupKind? = null,
     val cleanupHistory: List<CleanupRecord> = emptyList(),
+    /** 用户从清理建议里忽略的路径（前缀语义），持久化在本机。 */
+    val ignoredPaths: List<String> = emptyList(),
     val selectedCleanupIds: Set<String> = emptySet(),
     val cleanupOutcome: CleanupOutcome? = null,
     val trashEntries: List<TrashEntry> = emptyList(),
@@ -134,8 +136,9 @@ data class ManagerUiState(
     val cleaning: Boolean get() = cleaningKind != null
     val cleanupStats: CleanupStats get() = CleanupHistoryCodec.stats(cleanupHistory)
 
-    /** 当前扫描结果对应的全部可解释清理建议。 */
-    val cleanupItems: List<CleanupItem> get() = scan.result?.let { CleanupPlanner.items(it) } ?: emptyList()
+    /** 当前扫描结果对应的全部可解释清理建议（已隐藏命中忽略名单的项）。 */
+    val cleanupItems: List<CleanupItem> get() =
+        scan.result?.let { CleanupPlanner.visibleItems(it, ignoredPaths) } ?: emptyList()
     val selectedItems: List<CleanupItem> get() = CleanupPlanner.selected(cleanupItems, selectedCleanupIds)
     val selectedBytes: Long get() = CleanupPlanner.totalBytes(selectedItems)
     val trashCount: Int get() = trashEntries.size
