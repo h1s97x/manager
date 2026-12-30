@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Process
 import android.os.storage.StorageManager
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppLoadResult
 import com.zenkit.manager.domain.model.AppSize
@@ -38,7 +39,7 @@ class AndroidAppRepository(
         val applications = try {
             packageManager.getInstalledApplications(0)
         } catch (e: Exception) {
-            throw IllegalStateException("读取应用列表失败", e)
+            throw IllegalStateException(context.getString(R.string.error_load_apps), e)
         }
         val apps = applications.map { app ->
             toInstalledApp(packageManager, statsManager, canQueryExact, app)
@@ -96,7 +97,7 @@ class AndroidAppRepository(
         return InstalledAppInfo(
             packageName = packageName,
             label = label,
-            versionName = packageInfo?.versionName?.takeIf { it.isNotBlank() } ?: "未知",
+            versionName = packageInfo?.versionName?.takeIf { it.isNotBlank() } ?: context.getString(R.string.common_unknown),
             targetSdk = app.targetSdkVersion,
             minSdk = app.minSdkVersion,
             firstInstallTime = packageInfo?.firstInstallTime ?: 0L,

@@ -2,6 +2,7 @@ package com.zenkit.manager.data
 
 import android.content.Context
 import android.os.Environment
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
@@ -247,7 +248,7 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                 result.add(
                     CacheSuggestion(
                         path = runCatching { internal.canonicalPath }.getOrDefault(internal.absolutePath),
-                        name = "手机管家内部缓存",
+                        name = context.getString(R.string.scanner_own_cache_internal),
                         sizeBytes = measured.sizeBytes,
                         fileCount = measured.fileCount,
                         isOwnAppCache = true,
@@ -263,7 +264,7 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                 result.add(
                     CacheSuggestion(
                         path = runCatching { external.canonicalPath }.getOrDefault(external.absolutePath),
-                        name = "手机管家外部缓存",
+                        name = context.getString(R.string.scanner_own_cache_external),
                         sizeBytes = measured.sizeBytes,
                         fileCount = measured.fileCount,
                         isOwnAppCache = true,

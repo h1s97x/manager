@@ -1,6 +1,7 @@
 package com.zenkit.manager.data
 
 import android.content.Context
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CleanResult
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
@@ -27,18 +28,18 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
             var freed = 0L
             val root = canonical(rootPath)
             if (root == null) {
-                return@withContext CleanResult(0, 0L, listOf("无法解析存储根目录"))
+                return@withContext CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_invalid_root)))
             }
             for (suggestion in suggestions) {
                 if (suggestion.isOwnAppCache) {
                     val target = canonical(suggestion.path)
                     val allowed = ownCachePaths()
                     if (target == null || allowed.none { it.path == target.path } || !File(target.path).isDirectory) {
-                        failures.add("${suggestion.name}：不是本应用缓存目录")
+                        failures.add(context.getString(R.string.cleaner_not_own_cache, suggestion.name))
                         continue
                     }
                     if (isSymbolicLink(File(target.path))) {
-                        failures.add("${suggestion.name}：跳过符号链接")
+                        failures.add(context.getString(R.string.cleaner_skip_symlink, suggestion.name))
                         continue
                     }
                     val result = deleteContents(File(target.path), target)
@@ -48,7 +49,7 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
                 } else {
                     val target = validateCacheDir(root, suggestion.path)
                     if (target == null) {
-                        failures.add("${suggestion.name}：目录无效或受保护")
+                        failures.add(context.getString(R.string.cleaner_invalid_or_protected, suggestion.name))
                         continue
                     }
                     val result = deleteContents(File(target.path), target)
@@ -64,22 +65,22 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
         withContext(Dispatchers.IO) {
             val failures = ArrayList<String>()
             var removed = 0
-            val root = canonical(rootPath) ?: return@withContext CleanResult(0, 0L, listOf("无法解析存储根目录"))
+            val root = canonical(rootPath) ?: return@withContext CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_invalid_root)))
             val ordered = dirs.sortedWith(compareByDescending<EmptyDirSuggestion> { it.path.length }.thenBy { it.path })
             for (suggestion in ordered) {
                 val target = canonical(suggestion.path)
                 if (target == null || !isSafeSharedPath(root, target)) {
-                    failures.add("${suggestion.name}：目录无效或受保护")
+                    failures.add(context.getString(R.string.cleaner_invalid_or_protected, suggestion.name))
                     continue
                 }
                 val file = File(target.path)
                 if (!file.isDirectory || isSymbolicLink(file)) {
-                    failures.add("${suggestion.name}：不是普通目录")
+                    failures.add(context.getString(R.string.cleaner_not_directory, suggestion.name))
                     continue
                 }
                 val children = runCatching { file.listFiles() }.getOrNull()
                 if (children == null) {
-                    failures.add("${suggestion.name}：无法读取目录")
+                    failures.add(context.getString(R.string.cleaner_unreadable_dir, suggestion.name))
                     continue
                 }
                 if (children.isNotEmpty()) {
@@ -89,31 +90,31 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
                 if (file.delete()) {
                     removed++
                 } else {
-                    failures.add("${suggestion.name}：删除失败")
+                    failures.add(context.getString(R.string.cleaner_delete_failed, suggestion.name))
                 }
             }
             CleanResult(removed, 0L, failures)
         }
 
     private fun deleteFileBlocking(rootPath: String, path: String): CleanResult {
-        if (path.isBlank()) return CleanResult(0, 0L, listOf("无效文件路径"))
-        val root = canonical(rootPath) ?: return CleanResult(0, 0L, listOf("无法解析存储根目录"))
+        if (path.isBlank()) return CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_invalid_file_path)))
+        val root = canonical(rootPath) ?: return CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_invalid_root)))
         val raw = File(path)
-        val target = canonical(path) ?: return CleanResult(0, 0L, listOf("无法解析文件路径"))
+        val target = canonical(path) ?: return CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_invalid_path)))
         if (!isSafeSharedPath(root, target)) {
-            return CleanResult(0, 0L, listOf("文件不在可清理的共享存储范围内"))
+            return CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_outside_shared)))
         }
         val file = File(target.path)
         if (isSymbolicLink(file) || isSymbolicLink(raw)) {
-            return CleanResult(0, 0L, listOf("跳过符号链接"))
+            return CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_skip_symlink_plain)))
         }
-        if (!file.exists()) return CleanResult(0, 0L, listOf("文件不存在"))
-        if (!file.isFile) return CleanResult(0, 0L, listOf("不是普通文件"))
+        if (!file.exists()) return CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_missing_file)))
+        if (!file.isFile) return CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_not_regular_file)))
         val size = file.length().coerceAtLeast(0L)
         return if (file.delete()) {
             CleanResult(1, size, emptyList())
         } else {
-            CleanResult(0, 0L, listOf("删除失败，可能没有写入权限"))
+            CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_delete_write_failed)))
         }
     }
 
@@ -167,22 +168,22 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
         failures: MutableList<String>,
     ) {
         if (depth > MAX_DEPTH) {
-            failures.add("${dir.name}：目录层级过深")
+            failures.add(context.getString(R.string.cleaner_too_deep, dir.name))
             return
         }
         val children = runCatching { dir.listFiles() }.getOrNull()
         if (children == null) {
-            failures.add("${dir.name}：无法读取目录")
+            failures.add(context.getString(R.string.cleaner_unreadable_dir, dir.name))
             return
         }
         for (child in children) {
             val canonical = canonical(child.path)
             if (canonical == null || !isWithin(allowedRoot, canonical)) {
-                failures.add("${child.name}：路径越界")
+                failures.add(context.getString(R.string.cleaner_path_out_of_bounds, child.name))
                 continue
             }
             if (isSymbolicLink(child)) {
-                failures.add("${child.name}：跳过符号链接")
+                failures.add(context.getString(R.string.cleaner_skip_symlink, child.name))
                 continue
             }
             if (child.isDirectory) {
@@ -190,7 +191,7 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
                 if (child.delete()) {
                     removed[0]++
                 } else {
-                    failures.add("${child.name}：目录删除失败")
+                    failures.add(context.getString(R.string.cleaner_dir_delete_failed, child.name))
                 }
             } else {
                 val size = child.length().coerceAtLeast(0L)
@@ -198,7 +199,7 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
                     removed[0]++
                     freed[0] += size
                 } else {
-                    failures.add("${child.name}：删除失败")
+                    failures.add(context.getString(R.string.cleaner_delete_failed, child.name))
                 }
             }
         }

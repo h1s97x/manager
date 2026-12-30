@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.zenkit.manager.R
 import com.zenkit.manager.data.AppContainer
 import com.zenkit.manager.data.AppRepository
 import com.zenkit.manager.data.DeviceStatusProvider
@@ -234,7 +235,13 @@ class ManagerViewModel(
                 }
             }.onFailure { error ->
                 _state.update {
-                    it.copy(overview = it.overview.copy(loading = false, error = errorMessage(error, "设备状态读取失败")))
+                    it.copy(
+                        overview = it.overview.copy(
+                            loading = false,
+                            error = errorMessage(error, "设备状态读取失败"),
+                            errorResId = errorFallbackId(error, R.string.error_device_status),
+                        ),
+                    )
                 }
             }
         }
@@ -242,7 +249,7 @@ class ManagerViewModel(
 
     fun refreshApps() {
         val requestId = ++appsRequestSeq
-        _state.update { it.copy(apps = it.apps.copy(loading = true, error = null)) }
+        _state.update { it.copy(apps = it.apps.copy(loading = true, error = null, errorResId = null)) }
         scope.launch {
             val result = runCatching { appRepository.loadApps() }
             // 多次刷新并发时只采纳最后一次请求的结果，避免旧结果覆盖新列表。
@@ -265,6 +272,7 @@ class ManagerViewModel(
                             apps = loaded.apps,
                             exactSizes = loaded.exactSizes,
                             error = null,
+                            errorResId = null,
                         ),
                         overview = if (overview != null) current.overview.copy(overview = overview) else current.overview,
                         route = if (staleAppDetail) null else currentRoute,
@@ -272,7 +280,13 @@ class ManagerViewModel(
                 }
             }.onFailure { error ->
                 _state.update {
-                    it.copy(apps = it.apps.copy(loading = false, error = errorMessage(error, "应用列表读取失败")))
+                    it.copy(
+                        apps = it.apps.copy(
+                            loading = false,
+                            error = errorMessage(error, "应用列表读取失败"),
+                            errorResId = errorFallbackId(error, R.string.error_load_apps),
+                        ),
+                    )
                 }
             }
         }
@@ -284,14 +298,14 @@ class ManagerViewModel(
         val mode = runCatching { storageAccess.currentMode() }.getOrDefault(StorageAccessMode.NONE)
         if (mode == StorageAccessMode.NONE) {
             _state.update {
-                it.copy(accessMode = StorageAccessMode.NONE, scan = it.scan.copy(scanning = false, error = null))
+                it.copy(accessMode = StorageAccessMode.NONE, scan = it.scan.copy(scanning = false, error = null, errorResId = null))
             }
             return
         }
         _state.update {
             it.copy(
                 accessMode = mode,
-                scan = it.scan.copy(scanning = true, error = null),
+                scan = it.scan.copy(scanning = true, error = null, errorResId = null),
             )
         }
         val limits = _state.value.settings.scanMode.limits
@@ -317,6 +331,7 @@ class ManagerViewModel(
                             scanning = false,
                             error = errorMessage(error, "扫描失败，请稍后重试"),
                             hasScanned = true,
+                            errorResId = errorFallbackId(error, R.string.error_scan_failed),
                         ),
                     )
                 }
@@ -339,13 +354,45 @@ class ManagerViewModel(
                         _state.update { it.copy(route = null) }
                     }
                     recordCleanup(CleanupKind.FILE_DELETE, outcome.removedItems, outcome.freedBytes)
-                    showMessage("已删除 ${record.name}，释放 ${Formatters.formatBytes(outcome.freedBytes)}")
+                    showMessage(
+                        text = "已删除 ${record.name}，释放 ${Formatters.formatBytes(outcome.freedBytes)}",
+                        resourceId = R.string.msg_deleted_file,
+                        args = listOf(record.name, Formatters.formatBytes(outcome.freedBytes)),
+                    )
                     startScan()
                 } else {
-                    showMessage("删除失败：${firstFailure(outcome.failures, "可能没有写入权限")}", isError = true)
+                    val failure = firstFailureOrNull(outcome.failures)
+                    if (failure == null) {
+                        showMessage(
+                            text = "删除失败：可能没有写入权限",
+                            isError = true,
+                            resourceId = R.string.msg_delete_failed_no_permission,
+                        )
+                    } else {
+                        showMessage(
+                            text = "删除失败：$failure",
+                            isError = true,
+                            resourceId = R.string.msg_delete_failed_reason,
+                            args = listOf(failure),
+                        )
+                    }
                 }
             }.onFailure { error ->
-                showMessage("删除失败：${errorMessage(error, "未知错误")}", isError = true)
+                val detail = errorDetail(error)
+                if (detail == null) {
+                    showMessage(
+                        text = "删除失败：未知错误",
+                        isError = true,
+                        resourceId = R.string.msg_delete_failed_unknown,
+                    )
+                } else {
+                    showMessage(
+                        text = "删除失败：$detail",
+                        isError = true,
+                        resourceId = R.string.msg_delete_failed_reason,
+                        args = listOf(detail),
+                    )
+                }
             }
         }
     }
@@ -362,19 +409,38 @@ class ManagerViewModel(
             _state.update { it.copy(cleaningKind = null) }
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
-                    showMessage("清理失败：${firstFailure(cleaned.failures, "未知错误")}", isError = true)
+                    showCleanupFailure(cleaned.failures)
                 } else if (cleaned.removedItems == 0 && cleaned.freedBytes <= 0L) {
                     // 缓存建议可能已过期（内容被其他应用清空），重扫刷新列表并避免提示「已清理 0 项」。
-                    showMessage("没有可清理的缓存")
+                    showMessage(
+                        text = "没有可清理的缓存",
+                        resourceId = R.string.msg_no_cache,
+                    )
                     startScan()
                 } else {
                     val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
                     recordCleanup(CleanupKind.CACHE, cleaned.removedItems, cleaned.freedBytes)
-                    showMessage("已清理 ${cleaned.removedItems} 项缓存，释放 ${Formatters.formatBytes(cleaned.freedBytes)}$suffix")
+                    if (cleaned.failures.isNotEmpty()) {
+                        showMessage(
+                            text = "已清理 ${cleaned.removedItems} 项缓存，释放 ${Formatters.formatBytes(cleaned.freedBytes)}$suffix",
+                            resourceId = R.string.msg_cache_cleaned_with_failures,
+                            args = listOf(
+                                cleaned.removedItems,
+                                Formatters.formatBytes(cleaned.freedBytes),
+                                cleaned.failures.size,
+                            ),
+                        )
+                    } else {
+                        showMessage(
+                            text = "已清理 ${cleaned.removedItems} 项缓存，释放 ${Formatters.formatBytes(cleaned.freedBytes)}",
+                            resourceId = R.string.msg_cache_cleaned,
+                            args = listOf(cleaned.removedItems, Formatters.formatBytes(cleaned.freedBytes)),
+                        )
+                    }
                     if (cleaned.removedItems > 0 || cleaned.freedBytes > 0L) startScan()
                 }
             }.onFailure { error ->
-                showMessage("清理失败：${errorMessage(error, "未知错误")}", isError = true)
+                showCleanupError(error)
             }
         }
     }
@@ -391,19 +457,34 @@ class ManagerViewModel(
             _state.update { it.copy(cleaningKind = null) }
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
-                    showMessage("清理失败：${firstFailure(cleaned.failures, "未知错误")}", isError = true)
+                    showCleanupFailure(cleaned.failures)
                 } else if (cleaned.removedItems == 0) {
                     // 空文件夹建议可能已过期（目录里又有新文件，清理器会保守跳过），重扫刷新列表。
-                    showMessage("没有可移除的空文件夹")
+                    showMessage(
+                        text = "没有可移除的空文件夹",
+                        resourceId = R.string.msg_no_empty_dirs,
+                    )
                     startScan()
                 } else {
                     val suffix = if (cleaned.failures.isNotEmpty()) "，${cleaned.failures.size} 项未处理" else ""
                     recordCleanup(CleanupKind.EMPTY_DIRS, cleaned.removedItems, cleaned.freedBytes)
-                    showMessage("已移除 ${cleaned.removedItems} 个空文件夹$suffix")
+                    if (cleaned.failures.isNotEmpty()) {
+                        showMessage(
+                            text = "已移除 ${cleaned.removedItems} 个空文件夹$suffix",
+                            resourceId = R.string.msg_empty_dirs_removed_with_failures,
+                            args = listOf(cleaned.removedItems, cleaned.failures.size),
+                        )
+                    } else {
+                        showMessage(
+                            text = "已移除 ${cleaned.removedItems} 个空文件夹",
+                            resourceId = R.string.msg_empty_dirs_removed,
+                            args = listOf(cleaned.removedItems),
+                        )
+                    }
                     if (cleaned.removedItems > 0) startScan()
                 }
             }.onFailure { error ->
-                showMessage("清理失败：${errorMessage(error, "未知错误")}", isError = true)
+                showCleanupError(error)
             }
         }
     }
@@ -415,7 +496,7 @@ class ManagerViewModel(
         _state.update { it.copy(settings = updated) }
         scope.launch {
             runCatching { settingsStore.save(updated) }.onFailure { error ->
-                showMessage("设置保存失败：${errorMessage(error, "未知错误")}", isError = true)
+                showSaveError(error, "设置保存失败", R.string.msg_settings_save_failed_unknown, R.string.msg_settings_save_failed_reason)
             }
         }
     }
@@ -438,7 +519,7 @@ class ManagerViewModel(
         }
         scope.launch {
             runCatching { settingsStore.save(updated) }.onFailure { error ->
-                showMessage("设置保存失败：${errorMessage(error, "未知错误")}", isError = true)
+                showSaveError(error, "设置保存失败", R.string.msg_settings_save_failed_unknown, R.string.msg_settings_save_failed_reason)
             }
         }
         val afterUpdate = _state.value
@@ -456,7 +537,12 @@ class ManagerViewModel(
         _state.update { it.copy(cleanupHistory = emptyList()) }
         scope.launch {
             runCatching { cleanupHistoryStore.save(emptyList()) }.onFailure { error ->
-                showMessage("清理记录保存失败：${errorMessage(error, "未知错误")}", isError = true)
+                showSaveError(
+                    error,
+                    "清理记录保存失败",
+                    R.string.msg_cleanup_history_save_failed_unknown,
+                    R.string.msg_cleanup_history_save_failed_reason,
+                )
             }
         }
     }
@@ -477,17 +563,100 @@ class ManagerViewModel(
         }
     }
 
-    private fun showMessage(text: String, isError: Boolean = false) {
+    private fun showMessage(
+        text: String,
+        isError: Boolean = false,
+        resourceId: Int? = null,
+        args: List<Any> = emptyList(),
+    ) {
         messageSeq += 1
-        _state.update { it.copy(message = UiMessage(id = messageSeq, text = text, isError = isError)) }
+        _state.update {
+            it.copy(
+                message = UiMessage(
+                    id = messageSeq,
+                    text = text,
+                    isError = isError,
+                    resourceId = resourceId,
+                    args = args,
+                ),
+            )
+        }
+    }
+
+    private fun showCleanupFailure(failures: List<String>) {
+        val failure = firstFailureOrNull(failures)
+        if (failure == null) {
+            showMessage(
+                text = "清理失败：未知错误",
+                isError = true,
+                resourceId = R.string.msg_cleanup_failed_unknown,
+            )
+        } else {
+            showMessage(
+                text = "清理失败：$failure",
+                isError = true,
+                resourceId = R.string.msg_cleanup_failed_reason,
+                args = listOf(failure),
+            )
+        }
+    }
+
+    private fun showCleanupError(error: Throwable) {
+        val detail = errorDetail(error)
+        if (detail == null) {
+            showMessage(
+                text = "清理失败：未知错误",
+                isError = true,
+                resourceId = R.string.msg_cleanup_failed_unknown,
+            )
+        } else {
+            showMessage(
+                text = "清理失败：$detail",
+                isError = true,
+                resourceId = R.string.msg_cleanup_failed_reason,
+                args = listOf(detail),
+            )
+        }
+    }
+
+    private fun showSaveError(
+        error: Throwable,
+        prefix: String,
+        unknownResId: Int,
+        reasonResId: Int,
+    ) {
+        val detail = errorDetail(error)
+        if (detail == null) {
+            showMessage(
+                text = "$prefix：未知错误",
+                isError = true,
+                resourceId = unknownResId,
+            )
+        } else {
+            showMessage(
+                text = "$prefix：$detail",
+                isError = true,
+                resourceId = reasonResId,
+                args = listOf(detail),
+            )
+        }
     }
 
     /** 异常信息为空或仅空白时回退到可读的默认文案，避免界面出现空白错误提示。 */
     private fun errorMessage(error: Throwable, fallback: String): String =
-        error.message?.takeIf { it.isNotBlank() } ?: fallback
+        errorDetail(error) ?: fallback
+
+    private fun errorDetail(error: Throwable): String? = error.message?.takeIf { it.isNotBlank() }
+
+    /** 异常正文为空时才回退到本地化默认文案；有正文时界面直接展示正文。 */
+    private fun errorFallbackId(error: Throwable, fallbackResId: Int): Int? =
+        if (errorDetail(error) == null) fallbackResId else null
 
     private fun firstFailure(failures: List<String>, fallback: String): String =
-        failures.firstOrNull { it.isNotBlank() } ?: fallback
+        firstFailureOrNull(failures) ?: fallback
+
+    private fun firstFailureOrNull(failures: List<String>): String? =
+        failures.firstOrNull { it.isNotBlank() }
 
     companion object {
         private const val MAX_APP_QUERY_LENGTH = 64

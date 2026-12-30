@@ -1,10 +1,12 @@
 package com.zenkit.manager.ui
 
+import com.zenkit.manager.R
 import com.zenkit.manager.data.AppRepository
 import com.zenkit.manager.data.DeviceStatusProvider
 import com.zenkit.manager.data.StorageAccessController
 import com.zenkit.manager.data.StorageCleaner
 import com.zenkit.manager.data.StorageScanner
+import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppLoadResult
@@ -1354,5 +1356,153 @@ class ManagerViewModelTest {
         assertEquals(ScanMode.STANDARD, state.settings.scanMode)
         assertEquals("设置保存失败：磁盘已满", state.message?.text)
         assertTrue(state.message!!.isError)
+    }
+
+    @Test
+    fun messagesCarryResourceMetadataForLocalizedFallbacks() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+
+        f.viewModel.deleteFile(sampleFile)
+        var message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_deleted_file, message.resourceId)
+        assertEquals(listOf("big.zip", Formatters.formatBytes(1024L)), message.args)
+        assertFalse(message.isError)
+
+        f.cleaner.deleteResult = CleanResult(0, 0L, listOf("  "))
+        f.viewModel.deleteFile(sampleFile)
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_delete_failed_no_permission, message.resourceId)
+        assertTrue(message.args.isEmpty())
+
+        f.cleaner.deleteResult = CleanResult(0, 0L, listOf("没有写入权限"))
+        f.viewModel.deleteFile(sampleFile)
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_delete_failed_reason, message.resourceId)
+        assertEquals(listOf<Any>("没有写入权限"), message.args)
+
+        f.cleaner.failure = IllegalStateException("  ")
+        f.viewModel.deleteFile(sampleFile)
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_delete_failed_unknown, message.resourceId)
+        assertTrue(message.args.isEmpty())
+
+        f.cleaner.failure = IllegalStateException("io boom")
+        f.viewModel.deleteFile(sampleFile)
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_delete_failed_reason, message.resourceId)
+        assertEquals(listOf<Any>("io boom"), message.args)
+        f.cleaner.failure = null
+
+        f.viewModel.cleanCache()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_cache_cleaned, message.resourceId)
+        assertEquals(listOf<Any>(2, Formatters.formatBytes(2048L)), message.args)
+
+        f.cleaner.cacheResult = CleanResult(2, 2048L, listOf("失败项"))
+        f.viewModel.cleanCache()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_cache_cleaned_with_failures, message.resourceId)
+        assertEquals(listOf<Any>(2, Formatters.formatBytes(2048L), 1), message.args)
+
+        f.cleaner.cacheResult = CleanResult(0, 0L, listOf("缓存目录不可写"))
+        f.viewModel.cleanCache()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_cleanup_failed_reason, message.resourceId)
+        assertEquals(listOf<Any>("缓存目录不可写"), message.args)
+
+        f.cleaner.cacheResult = CleanResult(0, 0L, emptyList())
+        f.viewModel.cleanCache()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_no_cache, message.resourceId)
+        assertTrue(message.args.isEmpty())
+
+        f.viewModel.cleanEmptyDirs()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_empty_dirs_removed, message.resourceId)
+        assertEquals(listOf<Any>(1), message.args)
+
+        f.cleaner.emptyResult = CleanResult(1, 0L, listOf("失败项"))
+        f.viewModel.cleanEmptyDirs()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_empty_dirs_removed_with_failures, message.resourceId)
+        assertEquals(listOf<Any>(1, 1), message.args)
+
+        f.cleaner.emptyResult = CleanResult(0, 0L, emptyList())
+        f.viewModel.cleanEmptyDirs()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_no_empty_dirs, message.resourceId)
+        assertTrue(message.args.isEmpty())
+
+        f.cleaner.failure = IllegalStateException("")
+        f.viewModel.cleanEmptyDirs()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_cleanup_failed_unknown, message.resourceId)
+        assertTrue(message.args.isEmpty())
+    }
+
+    @Test
+    fun saveFailureMessagesCarryResourceMetadata() {
+        val f = fixture(initialHistory = listOf(CleanupRecord(CleanupKind.CACHE, 1_000L, 1, 10L)))
+        f.settings.saveFailure = IllegalStateException("磁盘已满")
+        f.viewModel.setThemeMode(ThemeMode.DARK)
+        var message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_settings_save_failed_reason, message.resourceId)
+        assertEquals(listOf<Any>("磁盘已满"), message.args)
+
+        f.settings.saveFailure = IllegalStateException("  ")
+        f.viewModel.setThemeMode(ThemeMode.LIGHT)
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_settings_save_failed_unknown, message.resourceId)
+        assertTrue(message.args.isEmpty())
+
+        f.history.saveFailure = IllegalStateException("写入失败")
+        f.viewModel.clearCleanupHistory()
+        message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_cleanup_history_save_failed_reason, message.resourceId)
+        assertEquals(listOf<Any>("写入失败"), message.args)
+
+        val second = fixture(initialHistory = listOf(CleanupRecord(CleanupKind.CACHE, 1_000L, 1, 10L)))
+        second.history.saveFailure = IllegalStateException("")
+        second.viewModel.clearCleanupHistory()
+        message = second.viewModel.state.value.message!!
+        assertEquals(R.string.msg_cleanup_history_save_failed_unknown, message.resourceId)
+        assertTrue(message.args.isEmpty())
+    }
+
+    @Test
+    fun stateErrorFallbackExposesResourceIdOnlyForBlankMessages() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+
+        f.device.failure = IllegalStateException("  ")
+        f.viewModel.refreshOverview()
+        assertEquals(R.string.error_device_status, f.viewModel.state.value.overview.errorResId)
+        f.device.failure = IllegalStateException("电量读取失败")
+        f.viewModel.refreshOverview()
+        assertNull(f.viewModel.state.value.overview.errorResId)
+        f.device.failure = null
+        f.viewModel.refreshOverview()
+        assertNull(f.viewModel.state.value.overview.errorResId)
+        assertNull(f.viewModel.state.value.overview.error)
+
+        f.apps.failure = IllegalStateException("")
+        f.viewModel.refreshApps()
+        assertEquals(R.string.error_load_apps, f.viewModel.state.value.apps.errorResId)
+        f.apps.failure = IllegalStateException("解析包信息失败")
+        f.viewModel.refreshApps()
+        assertNull(f.viewModel.state.value.apps.errorResId)
+        f.apps.failure = null
+        f.viewModel.refreshApps()
+        assertNull(f.viewModel.state.value.apps.errorResId)
+
+        f.scanner.failure = IllegalStateException(" ")
+        f.viewModel.startScan()
+        assertEquals(R.string.error_scan_failed, f.viewModel.state.value.scan.errorResId)
+        f.scanner.failure = IllegalStateException("目录无法读取")
+        f.viewModel.startScan()
+        assertNull(f.viewModel.state.value.scan.errorResId)
+        f.scanner.failure = null
+        f.viewModel.startScan()
+        assertNull(f.viewModel.state.value.scan.errorResId)
     }
 }
