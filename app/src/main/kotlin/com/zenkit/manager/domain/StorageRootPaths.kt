@@ -31,7 +31,7 @@ object StorageRootPaths {
         val accepted = ArrayList<String>()
         fun accept(raw: String?) {
             val normalized = raw?.let(StorageRules::normalizePath).orEmpty()
-            if (normalized.isEmpty() || !normalized.startsWith("/")) return
+            if (normalized.isEmpty() || !isAbsolute(normalized)) return
             if (normalized.split('/').any { it == ".." }) return
             if (accepted.any { isSameOrNested(it, normalized) }) return
             accepted.add(normalized)
@@ -43,4 +43,9 @@ object StorageRootPaths {
 
     private fun isSameOrNested(first: String, second: String): Boolean =
         StorageRules.relativeTo(first, second) != null || StorageRules.relativeTo(second, first) != null
+
+    /** 接受 POSIX 绝对路径与 Windows 盘符绝对路径（单测在 Windows 上运行临时目录）。 */
+    private fun isAbsolute(path: String): Boolean =
+        path.startsWith("/") ||
+            (path.length >= 3 && path[0].isLetter() && path[1] == ':' && path[2] == '/')
 }

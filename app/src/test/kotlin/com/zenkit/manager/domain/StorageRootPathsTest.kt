@@ -78,4 +78,12 @@ class StorageRootPathsTest {
         )
         assertTrue(StorageRootPaths.merge("  ", emptyList()).isEmpty())
     }
+
+    @Test
+    fun mergeAcceptsDriveLetterAbsolutePathsButNotRelativeOnes() {
+        assertEquals(
+            listOf("E:/tmp/primary", "E:/tmp/card"),
+            StorageRootPaths.merge("E:/tmp/primary/", listOf("E:\\tmp\\card", "E:relative", "tmp/other")),
+        )
+    }
 }
