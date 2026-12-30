@@ -4,6 +4,25 @@ All notable changes to Manager will be documented in this file.
 
 The format is based on Keep a Changelog.
 
+## [0.0.3] - 2026-12-31
+
+### Added
+
+- 外置存储卡多卷扫描：新增 `StorageRoot`、`StorageVolumeSummary`、`StorageScanResult.rootPaths` / `volumes` / `effectiveRoots` / `rootFor` 与 `StorageRootsProvider` 契约；`AndroidStorageRootsProvider` 在 Android 11+ 通过 `StorageManager.getStorageVolumes` 发现已挂载可移动卷，旧系统回退到应用可访问的外置目录并始终包含内部共享存储主卷，路径经 `StorageRootPaths` 规范化、去重与父子归并。新增纯 Kotlin `StorageTreeScanner`，多卷合并统计分类、大文件、缓存目录与空目录建议，全局共享扫描上限与有界堆（200,000 文件 / 40,000 条记录上限不按卷翻倍），并逐卷记录容量、文件数与是否可移除。
+- 多卷归属规则与清理：`StorageRules` 新增 `resolveRoot`、`relativeToAnyRoot`、`groupByOwnerRoot`，`groupByDirectory` 支持多根目录；清理缓存 / 空文件夹 / 所选清理项按所属卷分组调用清理器，删除文件、移入回收站与恢复把所属卷根路径交给清理器与回收站校验；某一卷失败（如存储卡被拔出）只记录该卷失败原因，其他卷继续完成。
+- 扫描结果缓存兼容多卷：`scan_cache_v1.txt` 追加 `root` 与 `vol` 记录保存各卷根路径与摘要，旧缓存（无这些记录）解码时回退为单主卷，未知记录与格式错误的行跳过不丢弃整份缓存。
+- 多卷界面：多卷扫描时存储页新增「存储卷」摘要区（卷标签、根路径、占用、文件数），大文件分组、类别详情、文件详情、清理建议、回收站与逐项结果路径显示「内部存储/…」「外置存储卡/…」卷标签；仅一个存储卷时界面与旧版完全一致。新增存储卷相关 4 个字符串并补齐 English / 繁體中文 / 日本語 / 한국어 资源。
+- 单元测试：新增 `StorageTreeScannerTest`、`StorageRootPathsTest`、`ScreenHelpersTest`，补充 `StorageRulesTest` 多卷归属与目录分组、`ScanCacheCodecTest` 多卷编解码与旧缓存兼容、`ManagerViewModelTest` 跨卷删除 / 清理 / 失败隔离 / 回收站用例（当前共 268 项）。
+
+### Fixed
+
+- 根路径绝对路径校验接受带盘符的绝对路径（如 `F:/storage/emulated/0`），继续拒绝相对路径，修复多卷根路径归并在 Windows 单测环境下被误判的问题。
+
+### 说明
+
+- 验证状态：`:app:testDebugUnitTest` 全部 268 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功，`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对版本号。多卷功能仅覆盖纯代码与 JVM 单测，真机 / 带可移动存储卡的设备实测留待后续验收。
+- 人工验收：外置存储卡验收步骤见 `docs/acceptance.md` §2.6；多卷扫描、跨卷清理与回收站、拔卡失败隔离、旧缓存兼容均需在带可移动存储卷的真机或开启虚拟 SD 卡的模拟器上逐项执行；本轮未上机执行。
+
 ## [0.0.2] - 2026-12-31
 
 ### 变更
