@@ -304,4 +304,7 @@
     <string name="storage_empty_dirs_confirm_message">将删除 %1$s 个完全为空的文件夹（不包含 Android 等受保护目录）。非空目录不会被删除，此操作不可恢复。</string>
     <string name="storage_empty_dirs_confirm_action">确认移除</string>
     <string name="storage_empty_pill">空</string>
+    <string name="cleanup_kind_trash_move">移入回收站</string>
+    <string name="cleanup_kind_trash_purge">清空回收站</string>
+    <string name="cleanup_kind_mixed">按选择清理</string>
 </resources>

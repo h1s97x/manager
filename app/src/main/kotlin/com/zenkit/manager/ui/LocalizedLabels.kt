@@ -70,6 +70,9 @@ fun cleanupKindLabel(kind: CleanupKind): String = stringResource(
         CleanupKind.FILE_DELETE -> R.string.cleanup_kind_file_delete
         CleanupKind.CACHE -> R.string.cleanup_kind_cache
         CleanupKind.EMPTY_DIRS -> R.string.cleanup_kind_empty_dirs
+        CleanupKind.TRASH_MOVE -> R.string.cleanup_kind_trash_move
+        CleanupKind.TRASH_PURGE -> R.string.cleanup_kind_trash_purge
+        CleanupKind.MIXED -> R.string.cleanup_kind_mixed
     },
 )
 

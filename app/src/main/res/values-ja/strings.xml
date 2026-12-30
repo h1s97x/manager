@@ -304,4 +304,7 @@
     <string name="storage_empty_dirs_confirm_message">完全に空のフォルダ %1$s 個を削除します（Android などの保護フォルダは除く）。空でないフォルダは削除されず、この操作は元に戻せません。</string>
     <string name="storage_empty_dirs_confirm_action">削除する</string>
     <string name="storage_empty_pill">空</string>
+    <string name="cleanup_kind_trash_move">ゴミ箱へ移動</string>
+    <string name="cleanup_kind_trash_purge">ゴミ箱を空にする</string>
+    <string name="cleanup_kind_mixed">選択して整理</string>
 </resources>

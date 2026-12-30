@@ -304,4 +304,7 @@
     <string name="storage_empty_dirs_confirm_message">%1$s completely empty folders will be deleted (excluding protected folders such as Android). Non-empty folders are kept; this cannot be undone.</string>
     <string name="storage_empty_dirs_confirm_action">Remove</string>
     <string name="storage_empty_pill">Empty</string>
+    <string name="cleanup_kind_trash_move">Move to trash</string>
+    <string name="cleanup_kind_trash_purge">Empty trash</string>
+    <string name="cleanup_kind_mixed">Selected cleanup</string>
 </resources>

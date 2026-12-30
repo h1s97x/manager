@@ -60,4 +60,6 @@ data class CleanResult(
     val removedItems: Int,
     val freedBytes: Long,
     val failures: List<String> = emptyList(),
+    /** 逐项执行结果；旧实现或内存假实现可以留空。 */
+    val itemResults: List<CleanItemResult> = emptyList(),
 )

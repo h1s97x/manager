@@ -4,6 +4,9 @@ enum class CleanupKind(val label: String) {
     FILE_DELETE("删除文件"),
     CACHE("清理缓存"),
     EMPTY_DIRS("移除空文件夹"),
+    TRASH_MOVE("移入回收站"),
+    TRASH_PURGE("清空回收站"),
+    MIXED("按选择清理"),
 }
 
 data class CleanupRecord(

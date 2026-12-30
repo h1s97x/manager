@@ -304,4 +304,7 @@
     <string name="storage_empty_dirs_confirm_message">완전히 빈 폴더 %1$s개를 삭제합니다(Android 등 보호된 폴더 제외). 비어 있지 않은 폴더는 삭제되지 않으며 이 작업은 복구할 수 없습니다.</string>
     <string name="storage_empty_dirs_confirm_action">제거 확인</string>
     <string name="storage_empty_pill">비어 있음</string>
+    <string name="cleanup_kind_trash_move">휴지통으로 이동</string>
+    <string name="cleanup_kind_trash_purge">휴지통 비우기</string>
+    <string name="cleanup_kind_mixed">선택 항목 정리</string>
 </resources>
