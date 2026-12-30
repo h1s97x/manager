@@ -119,6 +119,12 @@ class FileScanCacheStoreTest {
     }
 
     @Test
+    fun defaultCacheBudgetCoversRaisedKeptFiles() {
+        assertEquals(16L * 1024 * 1024, FileScanCacheStore.MAX_CACHE_BYTES)
+        assertTrue(FileScanCacheStore.MAX_CACHE_BYTES >= 16L * 1024 * 1024)
+    }
+
+    @Test
     fun saveLimitCountsUtf8BytesNotCharacters() = withTempDir { dir ->
         runBlocking {
             val result = sampleResult().copy(

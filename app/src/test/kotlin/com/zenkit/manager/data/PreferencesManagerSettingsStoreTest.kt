@@ -3,6 +3,7 @@ package com.zenkit.manager.data
 import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.ManagerSettings
+import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.ThemeMode
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -30,11 +31,11 @@ class PreferencesManagerSettingsStoreTest {
         val backing = InMemoryKeyValueStore()
         val store = PreferencesManagerSettingsStore(backing)
         store.save(ManagerSettings(ThemeMode.DARK))
-        assertEquals("v1;theme=DARK", backing.values[PreferencesManagerSettingsStore.KEY_SETTINGS])
+        assertEquals("v1;theme=DARK;scan=ENHANCED", backing.values[PreferencesManagerSettingsStore.KEY_SETTINGS])
         assertEquals(ManagerSettings(ThemeMode.DARK), store.load())
 
-        store.save(ManagerSettings(ThemeMode.LIGHT))
-        assertEquals(ManagerSettings(ThemeMode.LIGHT), store.load())
+        store.save(ManagerSettings(ThemeMode.LIGHT, ScanMode.STANDARD))
+        assertEquals(ManagerSettings(ThemeMode.LIGHT, ScanMode.STANDARD), store.load())
     }
 
     @Test

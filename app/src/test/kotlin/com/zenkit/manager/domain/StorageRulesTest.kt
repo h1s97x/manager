@@ -1,12 +1,15 @@
 package com.zenkit.manager.domain
 
 import com.zenkit.manager.domain.model.FileRecord
+import com.zenkit.manager.domain.model.ScanLimits
+import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.SkippedReason
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageScanResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -95,10 +98,68 @@ class StorageRulesTest {
 
     @Test
     fun largeFileListCapsAtMax() {
-        val files = (1..150).map { file("$root/f$it.bin", StorageRules.LARGE_FILE_THRESHOLD_BYTES + it) }
+        val files = (1..250).map { file("$root/f$it.bin", StorageRules.LARGE_FILE_THRESHOLD_BYTES + it) }
         val large = StorageRules.largeFiles(files)
         assertEquals(StorageRules.MAX_LARGE_FILES, large.size)
-        assertEquals(150, large.first().sizeBytes - StorageRules.LARGE_FILE_THRESHOLD_BYTES)
+        assertEquals(250, large.first().sizeBytes - StorageRules.LARGE_FILE_THRESHOLD_BYTES)
+    }
+
+    @Test
+    fun largeFilesSupportsCustomLimit() {
+        val files = (1..5).map { file("$root/f$it.bin", 1000L + it) }
+        assertEquals(2, StorageRules.largeFiles(files, threshold = 0L, limit = 2).size)
+        assertEquals(listOf("f5.bin", "f4.bin"), StorageRules.largeFiles(files, threshold = 0L, limit = 2).map { it.name })
+        assertTrue(StorageRules.largeFiles(files, threshold = 0L, limit = 0).isEmpty())
+        assertTrue(StorageRules.largeFiles(files, threshold = 0L, limit = -3).isEmpty())
+    }
+
+    @Test
+    fun scanLimitsEnhancedRaisesDefaultsAboveStandard() {
+        val standard = ScanLimits.STANDARD
+        val enhanced = ScanLimits.ENHANCED
+        assertEquals(200_000, enhanced.maxScannedFiles)
+        assertEquals(40_000, enhanced.maxFilesKept)
+        assertEquals(200, enhanced.maxLargeFiles)
+        assertEquals(50, enhanced.maxCacheSuggestions)
+        assertEquals(100, enhanced.maxEmptyDirSuggestions)
+        assertEquals(32, enhanced.maxScanDepth)
+        assertEquals(80_000, standard.maxScannedFiles)
+        assertEquals(20_000, standard.maxFilesKept)
+        assertEquals(100, standard.maxLargeFiles)
+        assertEquals(30, standard.maxCacheSuggestions)
+        assertEquals(50, standard.maxEmptyDirSuggestions)
+        assertEquals(24, standard.maxScanDepth)
+        assertTrue(enhanced.maxScannedFiles > standard.maxScannedFiles)
+        assertTrue(enhanced.maxFilesKept > standard.maxFilesKept)
+        assertTrue(enhanced.maxLargeFiles > standard.maxLargeFiles)
+        assertTrue(enhanced.maxCacheSuggestions > standard.maxCacheSuggestions)
+        assertTrue(enhanced.maxEmptyDirSuggestions > standard.maxEmptyDirSuggestions)
+        assertTrue(enhanced.maxScanDepth > standard.maxScanDepth)
+        assertEquals(enhanced, ScanLimits())
+    }
+
+    @Test
+    fun storageRuleConstantsMatchEnhancedLimitsAndScanModeMapsPresets() {
+        assertEquals(ScanLimits.ENHANCED.maxScannedFiles, StorageRules.MAX_SCANNED_FILES)
+        assertEquals(ScanLimits.ENHANCED.maxFilesKept, StorageRules.MAX_FILES_KEPT)
+        assertEquals(ScanLimits.ENHANCED.maxLargeFiles, StorageRules.MAX_LARGE_FILES)
+        assertEquals(ScanLimits.ENHANCED.maxCacheSuggestions, StorageRules.MAX_CACHE_SUGGESTIONS)
+        assertEquals(ScanLimits.ENHANCED.maxEmptyDirSuggestions, StorageRules.MAX_EMPTY_DIR_SUGGESTIONS)
+        assertEquals(ScanLimits.ENHANCED.maxScanDepth, StorageRules.MAX_SCAN_DEPTH)
+        assertEquals(ScanLimits.STANDARD, ScanMode.STANDARD.limits)
+        assertEquals(ScanLimits.ENHANCED, ScanMode.ENHANCED.limits)
+    }
+
+    @Test
+    fun scanLimitsRejectNonPositiveValues() {
+        assertFailsWith<IllegalArgumentException> { ScanLimits(maxScannedFiles = 0) }
+        assertFailsWith<IllegalArgumentException> { ScanLimits(maxFilesKept = -1) }
+        assertFailsWith<IllegalArgumentException> { ScanLimits(maxLargeFiles = 0) }
+        assertFailsWith<IllegalArgumentException> { ScanLimits(maxCacheSuggestions = 0) }
+        assertFailsWith<IllegalArgumentException> { ScanLimits(maxEmptyDirSuggestions = -2) }
+        assertFailsWith<IllegalArgumentException> { ScanLimits(maxScanDepth = 0) }
+        val tiny = ScanLimits(1, 1, 1, 1, 1, 1)
+        assertEquals(1, tiny.maxScanDepth)
     }
 
     @Test

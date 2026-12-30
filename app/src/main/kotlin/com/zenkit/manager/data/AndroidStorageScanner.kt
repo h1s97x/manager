@@ -6,6 +6,7 @@ import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
+import com.zenkit.manager.domain.model.ScanLimits
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageScanResult
@@ -20,11 +21,11 @@ import java.util.Locale
  * 同时收集大文件、缓存目录建议与空文件夹建议。
  */
 class AndroidStorageScanner(private val context: Context) : StorageScanner {
-    override suspend fun scan(): StorageScanResult = withContext(Dispatchers.IO) {
-        scanBlocking()
+    override suspend fun scan(limits: ScanLimits): StorageScanResult = withContext(Dispatchers.IO) {
+        scanBlocking(limits)
     }
 
-    fun scanBlocking(): StorageScanResult {
+    fun scanBlocking(limits: ScanLimits = ScanLimits.ENHANCED): StorageScanResult {
         val startedAt = System.currentTimeMillis()
         val rootDir = Environment.getExternalStorageDirectory()
         val rootPath = rootDir.absolutePath
@@ -33,25 +34,26 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
             rootPath = rootPath,
             rootCanonical = rootCanonical,
             rootPrefix = if (rootCanonical.endsWith(File.separator)) rootCanonical else rootCanonical + File.separator,
+            limits = limits,
         )
         session.run()
         val ownCache = collectOwnCacheSuggestions()
         val cacheDirs = (session.cacheDirs + ownCache)
             .filter { it.sizeBytes > 0L || it.fileCount > 0 }
             .sortedWith(compareByDescending<CacheSuggestion> { it.sizeBytes }.thenBy { it.name })
-            .take(StorageRules.MAX_CACHE_SUGGESTIONS)
+            .take(limits.maxCacheSuggestions)
         return StorageScanResult(
             rootPath = rootPath,
             totalBytes = session.totalBytes,
             totalFiles = session.totalFiles,
             categories = session.categorySummaries(),
-            largeFiles = StorageRules.largeFiles(session.largeRecords()),
+            largeFiles = StorageRules.largeFiles(session.largeRecords(), limit = limits.maxLargeFiles),
             emptyDirs = session.emptyDirs
                 .sortedBy { it.path.lowercase(Locale.ROOT) }
-                .take(StorageRules.MAX_EMPTY_DIR_SUGGESTIONS),
+                .take(limits.maxEmptyDirSuggestions),
             cacheDirs = cacheDirs,
             truncated = session.truncated || session.droppedFiles > 0,
-            scannedAtMillis = System.currentTimeMillis(),
+            scannedAtMillis = startedAt,
             unreadableDirs = session.unreadableDirs,
             files = session.keptFiles(),
         )
@@ -61,13 +63,14 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
         val rootPath: String,
         val rootCanonical: String,
         val rootPrefix: String,
+        val limits: ScanLimits,
     ) {
         val fileHeap = java.util.PriorityQueue<FileRecord>(
-            StorageRules.MAX_FILES_KEPT + 1,
+            limits.maxFilesKept + 1,
             StorageRules.fileKeepWorstFirst(),
         )
         val largeHeap = java.util.PriorityQueue<FileRecord>(
-            StorageRules.MAX_LARGE_FILES + 1,
+            limits.maxLargeFiles + 1,
             StorageRules.fileKeepWorstFirst(),
         )
         val emptyDirs = ArrayList<EmptyDirSuggestion>()
@@ -83,9 +86,9 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
         var limitReached = false
         var droppedFiles = 0
 
-        /** 用大小为上限的堆保留体积最大的文件记录，避免 8 万条记录全部驻留内存。 */
+        /** 用大小为上限的堆保留体积最大的文件记录，避免记录全部驻留内存。 */
         fun keepFile(record: FileRecord) {
-            if (fileHeap.size < StorageRules.MAX_FILES_KEPT) {
+            if (fileHeap.size < limits.maxFilesKept) {
                 fileHeap.add(record)
                 return
             }
@@ -104,7 +107,7 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
 
         /** 用大小为上限的堆保留体积最大的大文件，避免先遍历到的较小大文件挤掉真正更大的文件。 */
         fun keepLarge(record: FileRecord) {
-            if (largeHeap.size < StorageRules.MAX_LARGE_FILES) {
+            if (largeHeap.size < limits.maxLargeFiles) {
                 largeHeap.add(record)
                 return
             }
@@ -147,7 +150,7 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                     val name = entry.name
                     if (isRoot && StorageRules.isProtectedTopLevel(name)) continue
                     if (isRoot && name == "..") continue
-                    if (depth + 1 > StorageRules.MAX_SCAN_DEPTH) {
+                    if (depth + 1 > limits.maxScanDepth) {
                         truncated = true
                         continue
                     }
@@ -201,7 +204,7 @@ class AndroidStorageScanner(private val context: Context) : StorageScanner {
                     }
                 } else if (entry.isFile) {
                     if (isSymbolicLink(entry)) continue
-                    if (totalFiles >= StorageRules.MAX_SCANNED_FILES) {
+                    if (totalFiles >= limits.maxScannedFiles) {
                         truncated = true
                         limitReached = true
                         return

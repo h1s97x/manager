@@ -44,6 +44,6 @@ class FileScanCacheStore(
 
     companion object {
         const val FILE_NAME = "scan_cache_v1.txt"
-        const val MAX_CACHE_BYTES = 8L * 1024 * 1024
+        const val MAX_CACHE_BYTES = 16L * 1024 * 1024
     }
 }

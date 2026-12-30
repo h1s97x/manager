@@ -28,6 +28,8 @@ import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.MemoryStatus
 import com.zenkit.manager.domain.model.ScanCacheStore
+import com.zenkit.manager.domain.model.ScanLimits
+import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageScanResult
 import com.zenkit.manager.domain.model.ThemeMode
@@ -126,10 +128,12 @@ class ManagerViewModelTest {
 
     private class FakeScanner(var result: StorageScanResult) : StorageScanner {
         var calls = 0
+        val requestedLimits = mutableListOf<ScanLimits>()
         var failure: Throwable? = null
         var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
-        override suspend fun scan(): StorageScanResult {
+        override suspend fun scan(limits: ScanLimits): StorageScanResult {
             calls += 1
+            requestedLimits += limits
             gate?.await()
             failure?.let { throw it }
             return result
@@ -1272,5 +1276,83 @@ class ManagerViewModelTest {
         assertEquals(AppSort.NAME, apps.sort)
         assertTrue(apps.searching)
         assertEquals(listOf("com.example.user"), apps.visibleApps.map { it.packageName })
+    }
+
+    @Test
+    fun scanUsesEnhancedLimitsByDefault() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        assertEquals(1, f.scanner.calls)
+        assertEquals(ScanLimits.ENHANCED, f.scanner.requestedLimits.single())
+    }
+
+    @Test
+    fun scanUsesStandardLimitsAfterSwitchingMode() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        val callsBefore = f.scanner.calls
+        f.viewModel.setScanMode(ScanMode.STANDARD)
+        val state = f.viewModel.state.value
+        assertEquals(ScanMode.STANDARD, state.settings.scanMode)
+        assertEquals(ScanMode.STANDARD, f.settings.stored.scanMode)
+        assertEquals(callsBefore + 1, f.scanner.calls)
+        assertEquals(ScanLimits.STANDARD, f.scanner.requestedLimits.last())
+    }
+
+    @Test
+    fun switchingScanModeWithoutPermissionResetsResultWithoutScanning() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialCached = sampleScan)
+        assertNotNull(f.viewModel.state.value.scan.result)
+        assertTrue(f.viewModel.state.value.scan.fromCache)
+
+        f.access.mode = StorageAccessMode.NONE
+        f.viewModel.setScanMode(ScanMode.STANDARD)
+        val state = f.viewModel.state.value
+        assertEquals(ScanMode.STANDARD, state.settings.scanMode)
+        assertNull(state.scan.result)
+        assertFalse(state.scan.hasScanned)
+        assertEquals(0, f.scanner.calls)
+    }
+
+    @Test
+    fun switchingToSameScanModeDoesNothing() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        val savesBefore = f.settings.saveCount
+        f.viewModel.setScanMode(ScanMode.ENHANCED)
+        assertEquals(savesBefore, f.settings.saveCount)
+        assertEquals(0, f.scanner.calls)
+    }
+
+    @Test
+    fun scanModeChangeDuringScanDefersToNextScan() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.scanner.gate = gate
+        f.viewModel.startScan()
+        assertTrue(f.viewModel.state.value.scan.scanning)
+
+        f.viewModel.setScanMode(ScanMode.STANDARD)
+        assertEquals(ScanMode.STANDARD, f.viewModel.state.value.settings.scanMode)
+        assertTrue(f.viewModel.state.value.scan.scanning)
+        assertEquals(1, f.scanner.calls)
+
+        gate.complete(Unit)
+        assertNotNull(f.viewModel.state.value.scan.result)
+        assertEquals(ScanLimits.ENHANCED, f.scanner.requestedLimits.single())
+
+        f.scanner.gate = null
+        f.viewModel.startScan()
+        assertEquals(ScanLimits.STANDARD, f.scanner.requestedLimits.last())
+    }
+
+    @Test
+    fun scanModeSaveFailureShowsErrorButKeepsSelection() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.settings.saveFailure = IllegalStateException("磁盘已满")
+        f.viewModel.setScanMode(ScanMode.STANDARD)
+        val state = f.viewModel.state.value
+        assertEquals(ScanMode.STANDARD, state.settings.scanMode)
+        assertEquals("设置保存失败：磁盘已满", state.message?.text)
+        assertTrue(state.message!!.isError)
     }
 }

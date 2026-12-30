@@ -5,6 +5,7 @@ import com.zenkit.manager.domain.model.BatteryStatus
 import com.zenkit.manager.domain.model.DeviceStorageStatus
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.MemoryStatus
+import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.SettingsCodec
 import com.zenkit.manager.domain.model.ThemeMode
 import kotlin.test.Test
@@ -70,7 +71,43 @@ class SettingsCodecTest {
             val settings = ManagerSettings(themeMode = mode)
             assertEquals(settings, SettingsCodec.decode(SettingsCodec.encode(settings)))
         }
-        assertEquals("v1;theme=DARK", SettingsCodec.encode(ManagerSettings(ThemeMode.DARK)))
+        assertEquals("v1;theme=DARK;scan=ENHANCED", SettingsCodec.encode(ManagerSettings(ThemeMode.DARK)))
+    }
+
+    @Test
+    fun roundTripsAllScanModesAndCombinations() {
+        ThemeMode.entries.forEach { theme ->
+            ScanMode.entries.forEach { scan ->
+                val settings = ManagerSettings(themeMode = theme, scanMode = scan)
+                assertEquals(settings, SettingsCodec.decode(SettingsCodec.encode(settings)))
+            }
+        }
+        assertEquals(ScanMode.ENHANCED, ManagerSettings().scanMode)
+        assertEquals(
+            "v1;theme=LIGHT;scan=STANDARD",
+            SettingsCodec.encode(ManagerSettings(ThemeMode.LIGHT, ScanMode.STANDARD)),
+        )
+    }
+
+    @Test
+    fun legacySettingsWithoutScanFieldDefaultToEnhanced() {
+        assertEquals(ManagerSettings(ThemeMode.DARK), SettingsCodec.decode("v1;theme=DARK"))
+        assertEquals(ManagerSettings(ThemeMode.LIGHT), SettingsCodec.decode("v1;theme=light"))
+        assertEquals(
+            ManagerSettings(ThemeMode.DARK, ScanMode.STANDARD),
+            SettingsCodec.decode("v1;theme=DARK;scan=standard"),
+        )
+    }
+
+    @Test
+    fun invalidOrRepeatedScanFieldFallsBackOrUsesLastValue() {
+        assertEquals(ManagerSettings(), SettingsCodec.decode("v1;theme=SYSTEM;scan=NOPE"))
+        assertEquals(ManagerSettings(), SettingsCodec.decode("v1;scan"))
+        assertEquals(ManagerSettings(), SettingsCodec.decode("v1;scan="))
+        assertEquals(
+            ManagerSettings(ThemeMode.DARK, ScanMode.STANDARD),
+            SettingsCodec.decode("v1; theme=LIGHT; theme=DARK; scan=ENHANCED; scan=STANDARD "),
+        )
     }
 
     @Test
@@ -94,7 +131,7 @@ class SettingsCodecTest {
     fun lastThemeFieldWinsAndWhitespaceIsTrimmed() {
         assertEquals(ManagerSettings(ThemeMode.DARK), SettingsCodec.decode("v1; theme = LIGHT ; theme = DARK "))
         assertEquals(ManagerSettings(ThemeMode.LIGHT), SettingsCodec.decode("v1;theme=DARK;theme=LIGHT"))
-        assertEquals("v1;theme=SYSTEM", SettingsCodec.encode(ManagerSettings()))
+        assertEquals("v1;theme=SYSTEM;scan=ENHANCED", SettingsCodec.encode(ManagerSettings()))
     }
 
     @Test

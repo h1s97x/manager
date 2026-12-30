@@ -24,6 +24,7 @@ import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.ScanCacheStore
+import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.ThemeMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -293,8 +294,9 @@ class ManagerViewModel(
                 scan = it.scan.copy(scanning = true, error = null),
             )
         }
+        val limits = _state.value.settings.scanMode.limits
         scope.launch {
-            val result = runCatching { storageScanner.scan() }
+            val result = runCatching { storageScanner.scan(limits) }
             result.onSuccess { scanResult ->
                 _state.update {
                     it.copy(
@@ -415,6 +417,33 @@ class ManagerViewModel(
             runCatching { settingsStore.save(updated) }.onFailure { error ->
                 showMessage("设置保存失败：${errorMessage(error, "未知错误")}", isError = true)
             }
+        }
+    }
+
+    /**
+     * 切换扫描上限档位：保存设置；空闲且有权限时清空旧结果并按新档位重新扫描。
+     * 扫描进行中只更新设置，当前扫描结果保留，新上限在下次扫描生效。
+     */
+    fun setScanMode(mode: ScanMode) {
+        val current = _state.value
+        if (current.settings.scanMode == mode) return
+        val updated = current.settings.copy(scanMode = mode)
+        val idle = !current.scan.scanning && !current.cleaning
+        _state.update {
+            if (idle) {
+                it.copy(settings = updated, scan = ScanState())
+            } else {
+                it.copy(settings = updated)
+            }
+        }
+        scope.launch {
+            runCatching { settingsStore.save(updated) }.onFailure { error ->
+                showMessage("设置保存失败：${errorMessage(error, "未知错误")}", isError = true)
+            }
+        }
+        val afterUpdate = _state.value
+        if (idle && afterUpdate.accessMode != StorageAccessMode.NONE) {
+            startScan()
         }
     }
 

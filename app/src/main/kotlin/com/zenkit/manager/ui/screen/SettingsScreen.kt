@@ -27,6 +27,7 @@ import com.zenkit.manager.BuildConfig
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.CleanupRecord
+import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.ui.ManagerTab
 import com.zenkit.manager.ui.ManagerUiState
@@ -120,6 +121,55 @@ fun SettingsScreen(
             }
 
             Column(Modifier.staggeredEntrance(1)) {
+                SectionHeader(title = "扫描")
+                ManagerCard {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconBadge(
+                                glyph = ManagerGlyph.STORAGE,
+                                tone = accentTone,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "扫描上限",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = palette.text,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "当前：${state.settings.scanMode.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.muted,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ScanMode.entries.forEach { mode ->
+                                ManagerChip(
+                                    text = mode.label,
+                                    selected = state.settings.scanMode == mode,
+                                    onClick = { viewModel.setScanMode(mode) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "标准模式最多扫描 8 万个文件；增强模式最多扫描 20 万个文件，并保留更多文件记录、大文件与清理建议。" +
+                                "切换后会按新上限重新扫描，大目录量下耗时更长。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.muted,
+                        )
+                    }
+                }
+            }
+
+            Column(Modifier.staggeredEntrance(2)) {
                 SectionHeader(title = "权限")
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ManagerCard(
@@ -196,7 +246,7 @@ fun SettingsScreen(
                 }
             }
 
-            Column(Modifier.staggeredEntrance(2)) {
+            Column(Modifier.staggeredEntrance(3)) {
                 SectionHeader(title = "隐私")
                 ManagerCard {
                     Column {
@@ -228,7 +278,7 @@ fun SettingsScreen(
                 }
             }
 
-            Column(Modifier.staggeredEntrance(3)) {
+            Column(Modifier.staggeredEntrance(4)) {
                 SectionHeader(title = "清理记录")
                 CleanupHistoryCard(
                     records = state.cleanupHistory,
@@ -239,7 +289,7 @@ fun SettingsScreen(
                 )
             }
 
-            Column(Modifier.staggeredEntrance(4)) {
+            Column(Modifier.staggeredEntrance(5)) {
                 SectionHeader(title = "关于")
                 ManagerCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {

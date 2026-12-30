@@ -6,11 +6,12 @@ import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CleanResult
 import com.zenkit.manager.domain.model.DeviceOverview
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
+import com.zenkit.manager.domain.model.ScanLimits
 import com.zenkit.manager.domain.model.StorageScanResult
 
 /** 数据层对外契约，便于 ViewModel 单测注入内存实现。 */
 interface StorageScanner {
-    suspend fun scan(): StorageScanResult
+    suspend fun scan(limits: ScanLimits = ScanLimits.ENHANCED): StorageScanResult
 }
 
 interface StorageCleaner {

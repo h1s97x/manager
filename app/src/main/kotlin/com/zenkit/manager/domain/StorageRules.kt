@@ -24,12 +24,12 @@ data class CategoryGroup(
  */
 object StorageRules {
     const val LARGE_FILE_THRESHOLD_BYTES: Long = 50L * 1024 * 1024
-    const val MAX_SCANNED_FILES: Int = 80_000
-    const val MAX_LARGE_FILES: Int = 100
-    const val MAX_FILES_KEPT: Int = 20_000
-    const val MAX_CACHE_SUGGESTIONS: Int = 30
-    const val MAX_EMPTY_DIR_SUGGESTIONS: Int = 50
-    const val MAX_SCAN_DEPTH: Int = 24
+    const val MAX_SCANNED_FILES: Int = ScanLimits.DEFAULT_MAX_SCANNED_FILES
+    const val MAX_LARGE_FILES: Int = ScanLimits.DEFAULT_MAX_LARGE_FILES
+    const val MAX_FILES_KEPT: Int = ScanLimits.DEFAULT_MAX_FILES_KEPT
+    const val MAX_CACHE_SUGGESTIONS: Int = ScanLimits.DEFAULT_MAX_CACHE_SUGGESTIONS
+    const val MAX_EMPTY_DIR_SUGGESTIONS: Int = ScanLimits.DEFAULT_MAX_EMPTY_DIR_SUGGESTIONS
+    const val MAX_SCAN_DEPTH: Int = ScanLimits.DEFAULT_MAX_SCAN_DEPTH
 
     private val PROTECTED_TOP_LEVEL = setOf("android", ".android_secure", "lost.dir")
 
@@ -126,16 +126,22 @@ object StorageRules {
         }
     }
 
-    fun largeFiles(files: List<FileRecord>, threshold: Long = LARGE_FILE_THRESHOLD_BYTES): List<FileRecord> =
-        files.asSequence()
+    fun largeFiles(
+        files: List<FileRecord>,
+        threshold: Long = LARGE_FILE_THRESHOLD_BYTES,
+        limit: Int = MAX_LARGE_FILES,
+    ): List<FileRecord> {
+        if (limit <= 0) return emptyList()
+        return files.asSequence()
             .filter { it.sizeBytes >= threshold }
             .sortedWith(compareByDescending<FileRecord> { it.sizeBytes }.thenBy { it.name.lowercase() })
-            .take(MAX_LARGE_FILES)
+            .take(limit)
             .toList()
+    }
 
     /**
      * 文件记录的淘汰顺序：体积小的先淘汰，体积相同时名称大、路径大的先淘汰，
-     * 因此保留下来的是「体积降序、名称升序、路径升序」的前 [MAX_FILES_KEPT] 条。
+     * 因此保留下来的是「体积降序、名称升序、路径升序」的前 limit（默认 [MAX_FILES_KEPT]）条。
      */
     fun fileKeepWorstFirst(): Comparator<FileRecord> = FILE_KEEP_WORST_FIRST
 
