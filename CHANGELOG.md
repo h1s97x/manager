@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [0.0.3] - 2026-12-31
 
+### 变更
+
+- 版本号升至 `0.0.3`（`VERSION_NAME=0.0.3`，`VERSION_CODE=3`）；包名与 `applicationId` 未改动。
+
 ### Added
 
 - 外置存储卡多卷扫描：新增 `StorageRoot`、`StorageVolumeSummary`、`StorageScanResult.rootPaths` / `volumes` / `effectiveRoots` / `rootFor` 与 `StorageRootsProvider` 契约；`AndroidStorageRootsProvider` 在 Android 11+ 通过 `StorageManager.getStorageVolumes` 发现已挂载可移动卷，旧系统回退到应用可访问的外置目录并始终包含内部共享存储主卷，路径经 `StorageRootPaths` 规范化、去重与父子归并。新增纯 Kotlin `StorageTreeScanner`，多卷合并统计分类、大文件、缓存目录与空目录建议，全局共享扫描上限与有界堆（200,000 文件 / 40,000 条记录上限不按卷翻倍），并逐卷记录容量、文件数与是否可移除。
@@ -20,7 +24,7 @@ The format is based on Keep a Changelog.
 
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 268 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功，`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对版本号。多卷功能仅覆盖纯代码与 JVM 单测，真机 / 带可移动存储卡的设备实测留待后续验收。
+- 验证状态：`:app:testDebugUnitTest` 全部 268 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,364,193 字节），`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对 `versionCode=3`、`versionName=0.0.3`。多卷功能仅覆盖纯代码与 JVM 单测，真机 / 带可移动存储卡的设备实测留待后续验收。
 - 人工验收：外置存储卡验收步骤见 `docs/acceptance.md` §2.6；多卷扫描、跨卷清理与回收站、拔卡失败隔离、旧缓存兼容均需在带可移动存储卷的真机或开启虚拟 SD 卡的模拟器上逐项执行；本轮未上机执行。
 
 ## [0.0.2] - 2026-12-31
