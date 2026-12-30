@@ -356,6 +356,7 @@
     <string name="cleanup_reason_cache_dir_name">フォルダ名がキャッシュの特徴に合致</string>
     <string name="cleanup_reason_empty_directory">フォルダ内にファイルがありません</string>
     <string name="cleanup_reason_large_file">大容量ファイルのしきい値以上</string>
+    <string name="cleanup_reason_install_package">インストールパッケージ（APK / APKS / XAPK / AAB）</string>
     <string name="cleanup_reason_user_selected">手動で選択</string>
     <string name="cleanup_item_reversible">復元可能</string>
     <string name="cleanup_item_irreversible">復元不可</string>

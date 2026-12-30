@@ -8,6 +8,7 @@ enum class CleanupReason(val label: String) {
     CACHE_DIR_NAME("目录名符合缓存特征"),
     EMPTY_DIRECTORY("目录内没有任何文件"),
     LARGE_FILE("体积达到大文件阈值"),
+    INSTALL_PACKAGE("安装包文件（APK / APKS / XAPK / AAB）"),
     USER_SELECTED("手动选择"),
 }
 
@@ -125,10 +126,36 @@ object CleanupPlanner {
         reversible = true,
     )
 
-    fun items(result: StorageScanResult): List<CleanupItem> =
-        result.cacheDirs.map(::cacheItem) +
+    /** 安装包文件的清理建议：与 [fileItem] 同属可回退的文件项，只是判定原因不同。 */
+    fun packageItem(record: FileRecord): CleanupItem = fileItem(record).copy(
+        reason = CleanupReason.INSTALL_PACKAGE,
+    )
+
+    /**
+     * 汇总清理建议：缓存目录、空文件夹、大文件，以及未单独列入大文件的安装包。
+     * 已在缓存目录内或已作为大文件列出的安装包不重复生成建议。
+     */
+    fun items(result: StorageScanResult): List<CleanupItem> {
+        val large = result.largeFiles.map(::fileItem)
+        val largePaths = large.map { it.path }.toSet()
+        val cachePaths = result.cacheDirs.map { it.path }
+        val packages = result.files
+            .asSequence()
+            .filter { it.category == StorageCategory.PACKAGES }
+            .filter { it.path !in largePaths }
+            .filter { file -> cachePaths.none { StorageRules.isInsideRoot(it, file.path) } }
+            .sortedWith(
+                compareByDescending<FileRecord> { it.sizeBytes }
+                    .thenBy { it.name.lowercase() }
+                    .thenBy { it.path },
+            )
+            .map(::packageItem)
+            .toList()
+        return result.cacheDirs.map(::cacheItem) +
             result.emptyDirs.map(::emptyDirItem) +
-            result.largeFiles.map(::fileItem)
+            large +
+            packages
+    }
 
     fun itemsOfKind(result: StorageScanResult, kind: CleanupItemKind): List<CleanupItem> =
         items(result).filter { it.kind == kind }

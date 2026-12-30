@@ -356,6 +356,7 @@
     <string name="cleanup_reason_cache_dir_name">Folder name looks like a cache folder</string>
     <string name="cleanup_reason_empty_directory">The folder contains no files</string>
     <string name="cleanup_reason_large_file">Size reaches the large-file threshold</string>
+    <string name="cleanup_reason_install_package">Install package file (APK / APKS / XAPK / AAB)</string>
     <string name="cleanup_reason_user_selected">Selected manually</string>
     <string name="cleanup_item_reversible">Reversible</string>
     <string name="cleanup_item_irreversible">Not recoverable</string>

@@ -34,6 +34,7 @@ class CleanupPlannerTest {
         cacheDirs: List<CacheSuggestion> = emptyList(),
         emptyDirs: List<EmptyDirSuggestion> = emptyList(),
         largeFiles: List<FileRecord> = emptyList(),
+        files: List<FileRecord> = emptyList(),
     ) = StorageScanResult(
         rootPath = root,
         totalBytes = 0L,
@@ -44,6 +45,7 @@ class CleanupPlannerTest {
         cacheDirs = cacheDirs,
         truncated = false,
         scannedAtMillis = 1_000L,
+        files = files,
     )
 
     @Test
@@ -130,6 +132,33 @@ class CleanupPlannerTest {
         assertEquals("$root/B/empty", CleanupPlanner.itemsOfKind(result, CleanupItemKind.EMPTY_DIR).single().path)
         assertEquals("$root/C/big.mp4", CleanupPlanner.itemsOfKind(result, CleanupItemKind.FILE).single().path)
         assertTrue(CleanupPlanner.items(scan()).isEmpty())
+    }
+
+    @Test
+    fun installPackagesBecomeReversibleSuggestionsSkippingLargeAndCacheFiles() {
+        val largeApk = file("$root/Download/big.apk", StorageRules.LARGE_FILE_THRESHOLD_BYTES)
+        val smallApk = file("$root/Download/app-release.apk", 8_192L)
+        val xapk = file("$root/Download/game.xapk", 16_384L)
+        val cachedApk = file("$root/Download/cache/cached.apk", 4_096L)
+        val photo = file("$root/DCIM/a.jpg", 2_048L)
+        val result = scan(
+            cacheDirs = listOf(CacheSuggestion("$root/Download/cache", "cache", 4_096L, 1)),
+            largeFiles = listOf(largeApk),
+            files = listOf(largeApk, smallApk, xapk, cachedApk, photo),
+        )
+        val packageItems = CleanupPlanner.items(result).filter { it.reason == CleanupReason.INSTALL_PACKAGE }
+        // 大文件里的 apk 沿用 LARGE_FILE，缓存目录内的 apk 归缓存建议，都不重复生成安装包建议。
+        assertEquals(listOf(xapk.path, smallApk.path), packageItems.map { it.path })
+        assertTrue(packageItems.all { it.kind == CleanupItemKind.FILE && it.reversible && it.fileCount == 1 })
+        assertEquals(16_384L, packageItems.first().sizeBytes)
+        val largeItems = CleanupPlanner.items(result).filter { it.reason == CleanupReason.LARGE_FILE }
+        assertEquals(listOf(largeApk.path), largeItems.map { it.path })
+
+        val single = CleanupPlanner.packageItem(smallApk)
+        assertEquals(CleanupPlanner.itemId(CleanupItemKind.FILE, smallApk.path), single.id)
+        assertEquals("app-release.apk", single.name)
+        assertEquals(CleanupReason.INSTALL_PACKAGE, single.reason)
+        assertTrue(single.reversible)
     }
 
     @Test

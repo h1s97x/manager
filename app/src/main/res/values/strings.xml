@@ -356,6 +356,7 @@
     <string name="cleanup_reason_cache_dir_name">目录名符合缓存特征</string>
     <string name="cleanup_reason_empty_directory">目录内没有任何文件</string>
     <string name="cleanup_reason_large_file">体积达到大文件阈值</string>
+    <string name="cleanup_reason_install_package">安装包文件（APK / APKS / XAPK / AAB）</string>
     <string name="cleanup_reason_user_selected">手动选择</string>
     <string name="cleanup_item_reversible">可回退</string>
     <string name="cleanup_item_irreversible">不可恢复</string>

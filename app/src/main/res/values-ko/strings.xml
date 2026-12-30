@@ -356,6 +356,7 @@
     <string name="cleanup_reason_cache_dir_name">폴더 이름이 캐시 특징과 일치</string>
     <string name="cleanup_reason_empty_directory">폴더 안에 파일이 없습니다</string>
     <string name="cleanup_reason_large_file">대용량 파일 기준 이상</string>
+    <string name="cleanup_reason_install_package">설치 패키지 파일(APK / APKS / XAPK / AAB)</string>
     <string name="cleanup_reason_user_selected">직접 선택</string>
     <string name="cleanup_item_reversible">되돌릴 수 있음</string>
     <string name="cleanup_item_irreversible">복구 불가</string>

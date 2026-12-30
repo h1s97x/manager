@@ -100,6 +100,7 @@ fun cleanupReasonLabel(reason: CleanupReason): String = stringResource(
         CleanupReason.CACHE_DIR_NAME -> R.string.cleanup_reason_cache_dir_name
         CleanupReason.EMPTY_DIRECTORY -> R.string.cleanup_reason_empty_directory
         CleanupReason.LARGE_FILE -> R.string.cleanup_reason_large_file
+        CleanupReason.INSTALL_PACKAGE -> R.string.cleanup_reason_install_package
         CleanupReason.USER_SELECTED -> R.string.cleanup_reason_user_selected
     },
 )
