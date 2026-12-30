@@ -32,8 +32,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.BatteryState
@@ -44,6 +46,7 @@ import com.zenkit.manager.domain.model.MemoryStatus
 import com.zenkit.manager.ui.ManagerTab
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
+import com.zenkit.manager.ui.batteryStateLabel
 import com.zenkit.manager.ui.components.IconActionButton
 import com.zenkit.manager.ui.components.IconBadge
 import com.zenkit.manager.ui.components.InlineNotice
@@ -51,6 +54,7 @@ import com.zenkit.manager.ui.components.ManagerCard
 import com.zenkit.manager.ui.components.ManagerProgressBar
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.SecondaryButton
+import com.zenkit.manager.ui.localizedError
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
@@ -71,9 +75,9 @@ fun HomeScreen(
     val overview = state.overview.overview
     val apps = state.apps
     val appsSubtitle = when {
-        apps.loading && apps.apps.isEmpty() -> "正在统计应用数量…"
-        apps.error != null && apps.apps.isEmpty() -> "暂未读取到应用数量"
-        else -> "共 ${apps.apps.size} 个 · 第三方 ${apps.userCount} 个"
+        apps.loading && apps.apps.isEmpty() -> stringResource(R.string.home_apps_counting)
+        apps.error != null && apps.apps.isEmpty() -> stringResource(R.string.home_apps_unavailable)
+        else -> stringResource(R.string.home_apps_summary, apps.apps.size, apps.userCount)
     }
     Column(
         modifier = Modifier
@@ -82,14 +86,14 @@ fun HomeScreen(
             .padding(bottom = 24.dp),
     ) {
         ManagerTopBar(
-            title = "手机管家",
-            subtitle = "本地存储与应用管理",
+            title = stringResource(R.string.home_app_title),
+            subtitle = stringResource(R.string.home_app_subtitle),
             large = true,
             actions = {
                 IconActionButton(
                     glyph = ManagerGlyph.REFRESH,
                     onClick = viewModel::refreshHome,
-                    contentDescription = "刷新设备状态",
+                    contentDescription = stringResource(R.string.home_refresh),
                 )
             },
         )
@@ -104,17 +108,18 @@ fun HomeScreen(
             )
 
             if (state.overview.error != null) {
+                val overviewError = localizedError(state.overview.error, state.overview.errorResId)
                 Column(
                     modifier = Modifier.staggeredEntrance(1),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     InlineNotice(
-                        text = "设备状态读取失败：${state.overview.error}",
+                        text = stringResource(R.string.home_overview_error, overviewError),
                         glyph = ManagerGlyph.WARNING,
                         tint = palette.danger,
                     )
                     SecondaryButton(
-                        text = "重新读取",
+                        text = stringResource(R.string.apps_retry),
                         onClick = viewModel::refreshOverview,
                         modifier = Modifier.fillMaxWidth(),
                         glyph = ManagerGlyph.REFRESH,
@@ -143,7 +148,7 @@ fun HomeScreen(
             ShortcutCard(
                 glyph = ManagerGlyph.APPS,
                 tone = ManagerTone(palette.accentSoft, palette.onAccentSoft),
-                title = "已安装应用",
+                title = stringResource(R.string.home_installed_apps),
                 subtitle = appsSubtitle,
                 modifier = Modifier.staggeredEntrance(2),
                 onClick = { viewModel.selectTab(ManagerTab.APPS) },
@@ -153,9 +158,9 @@ fun HomeScreen(
                 ShortcutCard(
                     glyph = ManagerGlyph.SHIELD,
                     tone = warningTone(palette),
-                    title = "开启存储权限",
-                    subtitle = "授权后可分析大文件、缓存与空文件夹",
-                    trailingText = "去授权",
+                    title = stringResource(R.string.home_grant_storage),
+                    subtitle = stringResource(R.string.home_grant_storage_hint),
+                    trailingText = stringResource(R.string.home_go_grant),
                     modifier = Modifier.staggeredEntrance(3),
                     onClick = { viewModel.selectTab(ManagerTab.STORAGE) },
                 )
@@ -163,8 +168,8 @@ fun HomeScreen(
                 ShortcutCard(
                     glyph = ManagerGlyph.CLEAN,
                     tone = successTone(palette),
-                    title = "存储分析",
-                    subtitle = "按类别统计、查找大文件、清理缓存与空文件夹",
+                    title = stringResource(R.string.home_storage_analysis),
+                    subtitle = stringResource(R.string.home_storage_analysis_hint),
                     modifier = Modifier.staggeredEntrance(3),
                     onClick = { viewModel.selectTab(ManagerTab.STORAGE) },
                 )
@@ -207,18 +212,18 @@ private fun StorageHeroCard(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "存储空间",
+                        text = stringResource(R.string.home_storage_space),
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.onAccentSoft,
                     )
                     Text(
-                        text = "本机共享存储",
+                        text = stringResource(R.string.home_shared_storage),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.onAccentSoft.copy(alpha = 0.70f),
                     )
                 }
                 Text(
-                    text = "纯本地分析",
+                    text = stringResource(R.string.home_local_analysis),
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.onAccentSoft,
                     modifier = Modifier
@@ -232,7 +237,7 @@ private fun StorageHeroCard(
                 Column(Modifier.weight(1f)) {
                     if (storage != null) {
                         Text(
-                            text = "已用空间",
+                            text = stringResource(R.string.home_used_space),
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.onAccentSoft.copy(alpha = 0.70f),
                         )
@@ -244,7 +249,7 @@ private fun StorageHeroCard(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "共 ${Formatters.formatBytes(storage.totalBytes)} · 可用 ${Formatters.formatBytes(storage.availableBytes)}",
+                            text = stringResource(R.string.home_storage_summary, Formatters.formatBytes(storage.totalBytes), Formatters.formatBytes(storage.availableBytes)),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.onAccentSoft.copy(alpha = 0.76f),
                         )
@@ -259,7 +264,7 @@ private fun StorageHeroCard(
                                 Spacer(Modifier.width(10.dp))
                             }
                             Text(
-                                text = if (overviewLoading) "正在读取存储状态…" else "暂无存储数据",
+                                text = if (overviewLoading) stringResource(R.string.home_reading_storage) else stringResource(R.string.home_no_storage_data),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = palette.onAccentSoft,
                             )
@@ -270,7 +275,7 @@ private fun StorageHeroCard(
                 StorageRing(
                     ratio = storage?.usedRatio ?: 0f,
                     percentText = storage?.let { "${it.usedPercent}%" } ?: "--",
-                    caption = "已用",
+                    caption = stringResource(R.string.home_used_label),
                 )
             }
         }
@@ -399,13 +404,13 @@ private fun PrivacyFooter(modifier: Modifier = Modifier) {
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "纯本地离线运行",
+                    text = stringResource(R.string.home_offline_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = palette.text,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "不申请网络权限，文件与应用信息只在本机读取和展示。",
+                    text = stringResource(R.string.home_offline_message),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted,
                 )
@@ -413,7 +418,7 @@ private fun PrivacyFooter(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "手机管家 ${com.zenkit.manager.BuildConfig.VERSION_NAME} · Apache-2.0 许可",
+            text = stringResource(R.string.home_version, com.zenkit.manager.BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.labelSmall,
             color = palette.muted,
             textAlign = TextAlign.Center,
@@ -433,13 +438,13 @@ private fun MemoryCard(
     MetricCard(
         glyph = ManagerGlyph.MEMORY,
         tone = tone,
-        title = "运行内存",
+        title = stringResource(R.string.home_memory),
         value = when {
-            loading && memory == null -> "读取中…"
+            loading && memory == null -> stringResource(R.string.apps_loading_short)
             memory == null -> "--"
             else -> Formatters.formatBytes(memory.usedBytes)
         },
-        caption = if (memory != null) "共 ${Formatters.formatBytes(memory.totalBytes)}" else "内存状态",
+        caption = if (memory != null) stringResource(R.string.home_memory_total, Formatters.formatBytes(memory.totalBytes)) else stringResource(R.string.home_memory_status),
         progress = memory?.usedRatio ?: 0f,
         modifier = modifier,
     )
@@ -456,13 +461,13 @@ private fun BatteryCard(
     MetricCard(
         glyph = ManagerGlyph.BATTERY,
         tone = if (charging) successTone(palette) else warningTone(palette),
-        title = "电池",
+        title = stringResource(R.string.home_battery),
         value = when {
-            loading && battery == null -> "读取中…"
+            loading && battery == null -> stringResource(R.string.apps_loading_short)
             battery == null -> "--"
             else -> battery.percentText
         },
-        caption = battery?.state?.label ?: "电量状态",
+        caption = battery?.state?.let { batteryStateLabel(it) } ?: stringResource(R.string.home_battery_status),
         progress = battery?.progress ?: 0f,
         modifier = modifier,
     )

@@ -21,9 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.BuildConfig
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.CleanupRecord
@@ -32,6 +34,8 @@ import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.ui.ManagerTab
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
+import com.zenkit.manager.ui.accessModeLabel
+import com.zenkit.manager.ui.cleanupKindLabel
 import com.zenkit.manager.ui.components.ConfirmDialog
 import com.zenkit.manager.ui.components.IconBadge
 import com.zenkit.manager.ui.components.ManagerCard
@@ -39,6 +43,8 @@ import com.zenkit.manager.ui.components.ManagerChip
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.components.VerticalDivider
+import com.zenkit.manager.ui.localizedDateTime
+import com.zenkit.manager.ui.scanModeLabel
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
@@ -48,6 +54,7 @@ import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
 import com.zenkit.manager.ui.theme.successTone
 import com.zenkit.manager.ui.theme.warningTone
+import com.zenkit.manager.ui.themeModeLabel
 
 @Composable
 fun SettingsScreen(
@@ -62,14 +69,14 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 24.dp),
     ) {
-        ManagerTopBar(title = "设置", subtitle = "外观、权限与隐私", large = true)
+        ManagerTopBar(title = stringResource(R.string.set_title), subtitle = stringResource(R.string.set_subtitle), large = true)
 
         Column(
             modifier = Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.staggeredEntrance(0)) {
-                SectionHeader(title = "外观")
+                SectionHeader(title = stringResource(R.string.set_appearance))
                 ManagerCard {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -84,13 +91,13 @@ fun SettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "主题外观",
+                                    text = stringResource(R.string.set_theme_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "当前：${state.settings.themeMode.label}",
+                                    text = stringResource(R.string.set_theme_current, themeModeLabel(state.settings.themeMode)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.muted,
                                 )
@@ -103,7 +110,7 @@ fun SettingsScreen(
                         ) {
                             ThemeMode.entries.forEach { mode ->
                                 ManagerChip(
-                                    text = mode.label,
+                                    text = themeModeLabel(mode),
                                     selected = state.settings.themeMode == mode,
                                     onClick = { viewModel.setThemeMode(mode) },
                                     modifier = Modifier.weight(1f),
@@ -112,7 +119,7 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "选择「跟随系统」时，会随系统的深浅色模式自动切换。",
+                            text = stringResource(R.string.set_theme_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.muted,
                         )
@@ -121,7 +128,7 @@ fun SettingsScreen(
             }
 
             Column(Modifier.staggeredEntrance(1)) {
-                SectionHeader(title = "扫描")
+                SectionHeader(title = stringResource(R.string.set_scan))
                 ManagerCard {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,13 +139,13 @@ fun SettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "扫描上限",
+                                    text = stringResource(R.string.set_scan_limit_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "当前：${state.settings.scanMode.label}",
+                                    text = stringResource(R.string.set_scan_current, scanModeLabel(state.settings.scanMode)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.muted,
                                 )
@@ -151,7 +158,7 @@ fun SettingsScreen(
                         ) {
                             ScanMode.entries.forEach { mode ->
                                 ManagerChip(
-                                    text = mode.label,
+                                    text = scanModeLabel(mode),
                                     selected = state.settings.scanMode == mode,
                                     onClick = { viewModel.setScanMode(mode) },
                                     modifier = Modifier.weight(1f),
@@ -160,8 +167,8 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "标准模式最多扫描 8 万个文件；增强模式最多扫描 20 万个文件，并保留更多文件记录、大文件与清理建议。" +
-                                "切换后会按新上限重新扫描，大目录量下耗时更长。",
+                            text = stringResource(R.string.set_scan_limit_hint_1) +
+                                stringResource(R.string.set_scan_limit_hint_2),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.muted,
                         )
@@ -170,7 +177,7 @@ fun SettingsScreen(
             }
 
             Column(Modifier.staggeredEntrance(2)) {
-                SectionHeader(title = "权限")
+                SectionHeader(title = stringResource(R.string.set_permissions))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ManagerCard(
                         onClick = {
@@ -189,16 +196,16 @@ fun SettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "存储访问权限",
+                                    text = stringResource(R.string.set_storage_access),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = if (state.accessMode == StorageAccessMode.NONE) {
-                                        "未授权 · 需要${state.requiredMode.label}"
+                                        stringResource(R.string.set_storage_access_denied, accessModeLabel(state.requiredMode))
                                     } else {
-                                        "已授权 · ${state.accessMode.label}"
+                                        stringResource(R.string.set_storage_access_granted, accessModeLabel(state.accessMode))
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.muted,
@@ -221,16 +228,16 @@ fun SettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "应用精确大小",
+                                    text = stringResource(R.string.set_exact_sizes_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = if (state.hasUsageAccess) {
-                                        "已授权使用情况访问，可统计应用数据与缓存"
+                                        stringResource(R.string.set_usage_granted)
                                     } else {
-                                        "未授权 · 当前按安装包体积估算，点击前往授权"
+                                        stringResource(R.string.set_usage_denied)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.muted,
@@ -247,7 +254,7 @@ fun SettingsScreen(
             }
 
             Column(Modifier.staggeredEntrance(3)) {
-                SectionHeader(title = "隐私")
+                SectionHeader(title = stringResource(R.string.set_privacy))
                 ManagerCard {
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -258,28 +265,28 @@ fun SettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "隐私说明",
+                                    text = stringResource(R.string.set_privacy_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = palette.text,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "数据只留在你的设备上",
+                                    text = stringResource(R.string.set_privacy_headline),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.muted,
                                 )
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        PrivacyLine("• 完全离线：应用未申请 INTERNET 权限，不联网、不上传任何数据。")
-                        PrivacyLine("• 最小读取：仅读取文件名称、大小、修改时间与已安装应用信息，用于本地展示与清理。")
-                        PrivacyLine("• 确认后清理：所有删除操作都需要你二次确认，并自动跳过系统保护目录与符号链接。")
+                        PrivacyLine(stringResource(R.string.set_privacy_bullet_offline))
+                        PrivacyLine(stringResource(R.string.set_privacy_bullet_minimal))
+                        PrivacyLine(stringResource(R.string.set_privacy_bullet_confirm))
                     }
                 }
             }
 
             Column(Modifier.staggeredEntrance(4)) {
-                SectionHeader(title = "清理记录")
+                SectionHeader(title = stringResource(R.string.set_cleanup_history))
                 CleanupHistoryCard(
                     records = state.cleanupHistory,
                     totalFreedBytes = state.cleanupStats.totalFreedBytes,
@@ -290,7 +297,7 @@ fun SettingsScreen(
             }
 
             Column(Modifier.staggeredEntrance(5)) {
-                SectionHeader(title = "关于")
+                SectionHeader(title = stringResource(R.string.set_about))
                 ManagerCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(
@@ -300,19 +307,19 @@ fun SettingsScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = "手机管家",
+                                text = stringResource(R.string.home_app_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.text,
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "版本 ${BuildConfig.VERSION_NAME} · Apache-2.0 许可",
+                                text = stringResource(R.string.set_version, BuildConfig.VERSION_NAME),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.muted,
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "要求 Android 8.0+（API 26+）",
+                                text = stringResource(R.string.set_requires_android),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.muted,
                             )
@@ -346,9 +353,9 @@ private fun CleanupHistoryCard(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = if (records.isEmpty()) {
-                            "暂无清理记录"
+                            stringResource(R.string.set_no_history)
                         } else {
-                            "累计释放 ${Formatters.formatBytes(totalFreedBytes)}"
+                            stringResource(R.string.set_total_freed, Formatters.formatBytes(totalFreedBytes))
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.text,
@@ -356,11 +363,9 @@ private fun CleanupHistoryCard(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = if (records.isEmpty()) {
-                            "删除文件、清理缓存或空文件夹后，会在这里统计最近 ${com.zenkit.manager.domain.model.CleanupHistoryCodec.MAX_RECORDS} 次清理。"
+                            stringResource(R.string.set_history_hint, com.zenkit.manager.domain.model.CleanupHistoryCodec.MAX_RECORDS)
                         } else {
-                            "共 ${records.size} 次 · 处理 $totalRemovedItems 项 · 最近 ${
-                                Formatters.formatDateTime(lastCleanupAtMillis ?: 0L)
-                            }"
+                            stringResource(R.string.set_history_summary, records.size, totalRemovedItems, localizedDateTime(lastCleanupAtMillis ?: 0L))
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted,
@@ -368,7 +373,7 @@ private fun CleanupHistoryCard(
                 }
                 if (records.isNotEmpty()) {
                     Text(
-                        text = "清空",
+                        text = stringResource(R.string.set_clear),
                         style = MaterialTheme.typography.labelLarge,
                         color = palette.accent,
                         modifier = Modifier
@@ -387,7 +392,7 @@ private fun CleanupHistoryCard(
                 if (records.size > 5) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "仅显示最近 5 条，共保存 ${records.size} 条记录。",
+                        text = stringResource(R.string.set_history_recent_only, records.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted,
                     )
@@ -397,9 +402,9 @@ private fun CleanupHistoryCard(
     }
     if (showClearConfirm) {
         ConfirmDialog(
-            title = "确认清空清理记录？",
-            message = "将删除本地保存的 ${records.size} 条清理记录与累计统计，清空后无法恢复。",
-            confirmText = "确认清空",
+            title = stringResource(R.string.set_clear_confirm_title),
+            message = stringResource(R.string.set_clear_confirm_message, records.size),
+            confirmText = stringResource(R.string.set_clear_confirm_action),
             onConfirm = {
                 showClearConfirm = false
                 onClear()
@@ -422,13 +427,13 @@ private fun CleanupHistoryRow(record: CleanupRecord) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = record.kind.label,
+                text = cleanupKindLabel(record.kind),
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.text,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${Formatters.formatDateTime(record.timestampMillis)} · 处理 ${record.removedItems} 项",
+                text = stringResource(R.string.set_history_row, localizedDateTime(record.timestampMillis), record.removedItems),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
             )

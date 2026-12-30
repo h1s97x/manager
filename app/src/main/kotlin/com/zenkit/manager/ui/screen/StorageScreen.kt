@@ -26,8 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.CacheSuggestion
@@ -41,6 +43,7 @@ import com.zenkit.manager.domain.model.StorageScanResult
 import com.zenkit.manager.ui.ManagerRoute
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
+import com.zenkit.manager.ui.categoryLabel
 import com.zenkit.manager.ui.components.ConfirmDialog
 import com.zenkit.manager.ui.components.EmptyState
 import com.zenkit.manager.ui.components.IconActionButton
@@ -55,6 +58,9 @@ import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.components.SkeletonList
 import com.zenkit.manager.ui.components.StatusPill
 import com.zenkit.manager.ui.components.VerticalDivider
+import com.zenkit.manager.ui.localizedDate
+import com.zenkit.manager.ui.localizedDateTime
+import com.zenkit.manager.ui.localizedError
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
@@ -76,6 +82,7 @@ fun StorageScreen(
     }
     val palette = LocalManagerColors.current
     val scanState = state.scan
+    val scanError = localizedError(scanState.error, scanState.errorResId)
     val result = scanState.result
     Column(
         modifier = Modifier
@@ -84,20 +91,20 @@ fun StorageScreen(
             .padding(bottom = 28.dp),
     ) {
         ManagerTopBar(
-            title = "存储分析",
+            title = stringResource(R.string.home_storage_analysis),
             subtitle = result?.let {
                 if (scanState.fromCache) {
-                    "上次扫描 ${Formatters.formatDateTime(it.scannedAtMillis)} · 缓存"
+                    stringResource(R.string.storage_last_scan_cached, localizedDateTime(it.scannedAtMillis))
                 } else {
-                    "最近扫描 ${Formatters.formatDateTime(it.scannedAtMillis)}"
+                    stringResource(R.string.storage_last_scan, localizedDateTime(it.scannedAtMillis))
                 }
-            } ?: "共享存储",
+            } ?: stringResource(R.string.storage_shared_storage),
             large = true,
             actions = {
                 IconActionButton(
                     glyph = ManagerGlyph.REFRESH,
                     onClick = viewModel::startScan,
-                    contentDescription = "重新扫描",
+                    contentDescription = stringResource(R.string.storage_rescan),
                     enabled = !scanState.scanning && !state.cleaning,
                 )
             },
@@ -109,26 +116,26 @@ fun StorageScreen(
             when {
                 result == null && scanState.scanning -> ScanningState()
                 result == null && scanState.error != null -> ScanErrorCard(
-                    message = scanState.error,
+                    message = scanError,
                     onRetry = viewModel::startScan,
                 )
                 result == null -> EmptyState(
                     glyph = ManagerGlyph.STORAGE,
-                    title = "还没有扫描结果",
-                    message = "扫描共享存储中的文件，按类别统计占用并给出清理建议。",
-                    actionText = "开始扫描",
+                    title = stringResource(R.string.storage_no_result_title),
+                    message = stringResource(R.string.storage_no_result_message),
+                    actionText = stringResource(R.string.storage_start_scan),
                     onAction = viewModel::startScan,
                 )
                 else -> {
                     if (scanState.scanning) {
                         InlineNotice(
-                            text = "正在重新扫描，完成后会自动更新结果…",
+                            text = stringResource(R.string.storage_rescanning),
                             glyph = ManagerGlyph.REFRESH,
                         )
                     }
                     if (scanState.error != null) {
                         InlineNotice(
-                            text = "重新扫描失败：${scanState.error}",
+                            text = stringResource(R.string.storage_rescan_failed, scanError),
                             glyph = ManagerGlyph.WARNING,
                             tint = palette.danger,
                         )
@@ -159,15 +166,15 @@ fun StorageScreen(
                         onClean = { viewModel.cleanEmptyDirs() },
                     )
                     InlineNotice(
-                        text = "受 Android 权限限制，其他应用的私有缓存无法直接清理；以上建议针对共享存储中可访问的缓存目录和本应用缓存。",
+                        text = stringResource(R.string.storage_cache_permission_notice),
                         glyph = ManagerGlyph.INFO,
                     )
-                    val cacheSuffix = if (scanState.fromCache) " · 显示的是上次扫描缓存，点右上角可重新扫描" else ""
+                    val cacheSuffix = if (scanState.fromCache) stringResource(R.string.storage_cache_suffix) else ""
                     Text(
                         text = if (result.truncated) {
-                            "扫描于 ${Formatters.formatDateTime(result.scannedAtMillis)} · 结果已截断$cacheSuffix"
+                            stringResource(R.string.storage_footer_truncated, localizedDateTime(result.scannedAtMillis), cacheSuffix)
                         } else {
-                            "扫描于 ${Formatters.formatDateTime(result.scannedAtMillis)} · 共 ${result.totalFiles} 个文件 · 已跳过受保护目录$cacheSuffix"
+                            stringResource(R.string.storage_footer_full, localizedDateTime(result.scannedAtMillis), result.totalFiles, cacheSuffix)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.muted,
@@ -200,13 +207,13 @@ private fun ScanningState() {
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = "正在扫描共享存储…",
+                        text = stringResource(R.string.storage_scanning),
                         style = MaterialTheme.typography.titleMedium,
                         color = palette.onAccentSoft,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "会跳过 Android 等受保护目录，不会修改任何文件。",
+                        text = stringResource(R.string.storage_scanning_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.onAccentSoft.copy(alpha = 0.76f),
                     )
@@ -225,12 +232,12 @@ private fun ScanErrorCard(message: String, onRetry: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         InlineNotice(
-            text = "扫描失败：$message",
+            text = stringResource(R.string.storage_scan_failed, message),
             glyph = ManagerGlyph.WARNING,
             tint = palette.danger,
         )
         PrimaryButton(
-            text = "重新扫描",
+            text = stringResource(R.string.storage_rescan),
             onClick = onRetry,
             modifier = Modifier.fillMaxWidth(),
             glyph = ManagerGlyph.REFRESH,
@@ -261,7 +268,7 @@ private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "已统计文件",
+                        text = stringResource(R.string.storage_counted_files),
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.onAccentSoft.copy(alpha = 0.72f),
                     )
@@ -282,14 +289,14 @@ private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "共 ${result.totalFiles} 个文件 · 不含 Android 等受保护目录",
+                text = stringResource(R.string.storage_counted_summary, result.totalFiles),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.onAccentSoft.copy(alpha = 0.76f),
             )
             if (result.unreadableDirs > 0) {
                 Spacer(Modifier.height(10.dp))
                 InlineNotice(
-                    text = "另有 ${result.unreadableDirs} 个目录无法读取，可能受系统权限限制。",
+                    text = stringResource(R.string.storage_unreadable_dirs, result.unreadableDirs),
                     glyph = ManagerGlyph.WARNING,
                     tint = palette.warning,
                 )
@@ -297,7 +304,7 @@ private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
             if (result.truncated) {
                 Spacer(Modifier.height(10.dp))
                 InlineNotice(
-                    text = "文件数量超过上限或目录层级过深，本次结果已截断，仅展示已扫描到的部分。",
+                    text = stringResource(R.string.storage_truncated_notice),
                     glyph = ManagerGlyph.WARNING,
                     tint = palette.warning,
                 )
@@ -312,7 +319,7 @@ private fun CategoryBreakdownSection(
     onOpenCategory: (StorageCategory) -> Unit,
 ) {
     Column(modifier = Modifier.staggeredEntrance(1)) {
-        SectionHeader(title = "分类占用", subtitle = "点击类别查看该类文件列表")
+        SectionHeader(title = stringResource(R.string.storage_categories_title), subtitle = stringResource(R.string.storage_categories_subtitle))
         ManagerCard {
             Column {
                 CategoryCompositionBar(categories = result.categories, totalBytes = result.totalBytes)
@@ -389,7 +396,7 @@ private fun CategoryRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = summary.category.label,
+                    text = categoryLabel(summary.category),
                     style = MaterialTheme.typography.titleSmall,
                     color = palette.text,
                 )
@@ -408,7 +415,7 @@ private fun CategoryRow(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "${summary.fileCount} 个文件 · ${Formatters.percent(summary.sizeBytes, totalBytes)}%",
+                text = stringResource(R.string.storage_category_summary, summary.fileCount, Formatters.percent(summary.sizeBytes, totalBytes)),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
             )
@@ -433,16 +440,26 @@ private fun LargeFilesSection(
     }
     Column(modifier = Modifier.staggeredEntrance(2)) {
         SectionHeader(
-            title = "大文件",
-            subtitle = buildString {
-                append("≥ ${Formatters.formatBytes(StorageRules.LARGE_FILE_THRESHOLD_BYTES)} · 共 ${result.largeFiles.size} 个")
-                if (groups.size > 1) append(" · 分布在 ${groups.size} 个目录")
+            title = stringResource(R.string.storage_large_files),
+            subtitle = if (groups.size > 1) {
+                stringResource(
+                    R.string.storage_large_subtitle_grouped,
+                    Formatters.formatBytes(StorageRules.LARGE_FILE_THRESHOLD_BYTES),
+                    result.largeFiles.size,
+                    groups.size,
+                )
+            } else {
+                stringResource(
+                    R.string.storage_large_subtitle,
+                    Formatters.formatBytes(StorageRules.LARGE_FILE_THRESHOLD_BYTES),
+                    result.largeFiles.size,
+                )
             },
         )
         if (result.largeFiles.isEmpty()) {
             ManagerCard {
                 Text(
-                    text = "未发现 ${Formatters.formatBytes(StorageRules.LARGE_FILE_THRESHOLD_BYTES)} 以上的大文件。",
+                    text = stringResource(R.string.storage_large_empty, Formatters.formatBytes(StorageRules.LARGE_FILE_THRESHOLD_BYTES)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.muted,
                 )
@@ -466,7 +483,7 @@ private fun LargeFilesSection(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = if (isRoot) "根目录" else relativeDir,
+                                text = if (isRoot) stringResource(R.string.storage_root_dir) else relativeDir,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = palette.muted,
                                 maxLines = 1,
@@ -475,7 +492,7 @@ private fun LargeFilesSection(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "${group.files.size} 个 · ${Formatters.formatBytes(group.totalBytes)}",
+                                text = stringResource(R.string.storage_group_meta, group.files.size, Formatters.formatBytes(group.totalBytes)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.muted,
                             )
@@ -537,7 +554,7 @@ private fun FileListRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${record.category.label}文件",
+                text = stringResource(R.string.detail_record_category_files, categoryLabel(record.category)),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
                 maxLines = 1,
@@ -553,7 +570,7 @@ private fun FileListRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = Formatters.formatDate(record.lastModified),
+                text = localizedDate(record.lastModified),
                 style = MaterialTheme.typography.labelSmall,
                 color = palette.muted,
             )
@@ -579,14 +596,14 @@ private fun CacheCleanupSection(
     val totalSize = result.cacheDirs.sumOf { it.sizeBytes }
     Column(modifier = Modifier.staggeredEntrance(3)) {
         SectionHeader(
-            title = "缓存清理建议",
-            subtitle = "共 ${result.cacheDirs.size} 个目录，清理内容并保留目录本身",
+            title = stringResource(R.string.storage_cache_title),
+            subtitle = stringResource(R.string.storage_cache_subtitle, result.cacheDirs.size),
         )
         ManagerCard {
             Column {
                 if (result.cacheDirs.isEmpty()) {
                     Text(
-                        text = "未发现可清理的缓存目录。",
+                        text = stringResource(R.string.storage_cache_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.muted,
                     )
@@ -598,9 +615,9 @@ private fun CacheCleanupSection(
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton(
                         text = if (cleaning) {
-                            "正在清理缓存…"
+                            stringResource(R.string.storage_cleaning_cache)
                         } else {
-                            "清理全部缓存（释放 ${Formatters.formatBytes(totalSize)}）"
+                            stringResource(R.string.storage_clean_all_cache, Formatters.formatBytes(totalSize))
                         },
                         onClick = { showConfirm = true },
                         enabled = !busy,
@@ -613,9 +630,9 @@ private fun CacheCleanupSection(
     }
     if (showConfirm) {
         ConfirmDialog(
-            title = "确认清理缓存？",
-            message = "将清理 ${result.cacheDirs.size} 个缓存目录内的文件，预计释放 ${Formatters.formatBytes(totalSize)}。缓存目录本身会保留，其他文件不受影响。",
-            confirmText = "确认清理",
+            title = stringResource(R.string.storage_cache_confirm_title),
+            message = stringResource(R.string.storage_cache_confirm_message, result.cacheDirs.size, Formatters.formatBytes(totalSize)),
+            confirmText = stringResource(R.string.storage_cache_confirm_action),
             onConfirm = {
                 showConfirm = false
                 onClean()
@@ -654,9 +671,9 @@ private fun CacheRow(rootPath: String, suggestion: CacheSuggestion) {
             Spacer(Modifier.height(2.dp))
             Text(
                 text = if (suggestion.isOwnAppCache) {
-                    "本应用缓存 · ${suggestion.fileCount} 个文件"
+                    stringResource(R.string.storage_own_cache, suggestion.fileCount)
                 } else {
-                    "${relativeDisplayPath(rootPath, suggestion.path)} · ${suggestion.fileCount} 个文件"
+                    stringResource(R.string.storage_cache_dir, relativeDisplayPath(rootPath, suggestion.path), suggestion.fileCount)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
@@ -684,14 +701,14 @@ private fun EmptyDirsSection(
     var showConfirm by remember { mutableStateOf(false) }
     Column(modifier = Modifier.staggeredEntrance(4)) {
         SectionHeader(
-            title = "空文件夹建议",
-            subtitle = "共 ${result.emptyDirs.size} 个，仅删除完全为空的目录",
+            title = stringResource(R.string.storage_empty_dirs_title),
+            subtitle = stringResource(R.string.storage_empty_dirs_subtitle, result.emptyDirs.size),
         )
         ManagerCard {
             Column {
                 if (result.emptyDirs.isEmpty()) {
                     Text(
-                        text = "未发现空文件夹。",
+                        text = stringResource(R.string.storage_empty_dirs_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.muted,
                     )
@@ -703,9 +720,9 @@ private fun EmptyDirsSection(
                     Spacer(Modifier.height(12.dp))
                     SecondaryButton(
                         text = if (cleaning) {
-                            "正在移除空文件夹…"
+                            stringResource(R.string.storage_removing_empty_dirs)
                         } else {
-                            "移除全部空文件夹（${result.emptyDirs.size} 个）"
+                            stringResource(R.string.storage_remove_all_empty_dirs, result.emptyDirs.size)
                         },
                         onClick = { showConfirm = true },
                         enabled = !busy,
@@ -719,9 +736,9 @@ private fun EmptyDirsSection(
     }
     if (showConfirm) {
         ConfirmDialog(
-            title = "确认移除空文件夹？",
-            message = "将删除 ${result.emptyDirs.size} 个完全为空的文件夹（不包含 Android 等受保护目录）。非空目录不会被删除，此操作不可恢复。",
-            confirmText = "确认移除",
+            title = stringResource(R.string.storage_empty_dirs_confirm_title),
+            message = stringResource(R.string.storage_empty_dirs_confirm_message, result.emptyDirs.size),
+            confirmText = stringResource(R.string.storage_empty_dirs_confirm_action),
             onConfirm = {
                 showConfirm = false
                 onClean()
@@ -767,6 +784,6 @@ private fun EmptyDirRow(rootPath: String, suggestion: EmptyDirSuggestion) {
             )
         }
         Spacer(Modifier.width(8.dp))
-        StatusPill(text = "空")
+        StatusPill(text = stringResource(R.string.storage_empty_pill))
     }
 }

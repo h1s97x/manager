@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.zenkit.manager.R
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
@@ -183,6 +185,7 @@ fun ManagerTopBar(
     large: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val backDescription = stringResource(R.string.common_back)
     val palette = LocalManagerColors.current
     Row(
         modifier = modifier
@@ -204,7 +207,7 @@ fun ManagerTopBar(
                     .background(palette.surfaceHigh)
                     .border(1.dp, palette.hairline, CircleShape)
                     .pressClickable(role = Role.Button, pressedScale = 0.88f, onClick = onBack)
-                    .semantics { contentDescription = "返回" },
+                    .semantics { contentDescription = backDescription },
                 contentAlignment = Alignment.Center,
             ) {
                 ManagerIcon(glyph = ManagerGlyph.BACK, size = 20.dp, tint = palette.text)
@@ -498,13 +501,14 @@ fun ConfirmDialog(
     confirmText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    dismissText: String = "取消",
+    dismissText: String? = null,
     danger: Boolean = false,
+    confirmEnabled: Boolean = true,
     glyph: ManagerGlyph = if (danger) ManagerGlyph.WARNING else ManagerGlyph.INFO,
 ) {
     val palette = LocalManagerColors.current
     val accent = if (danger) palette.danger else palette.accentText
-    val confirmEnabled = confirmText != "正在删除…"
+    val resolvedDismissText = dismissText ?: stringResource(R.string.common_cancel)
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = ManagerShapes.Panel,
@@ -538,7 +542,7 @@ fun ConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(dismissText, color = palette.muted)
+                Text(resolvedDismissText, color = palette.muted)
             }
         },
     )

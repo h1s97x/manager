@@ -23,9 +23,11 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import com.zenkit.manager.R
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +64,7 @@ fun AppIcon(
         if (image != null) {
             Image(
                 bitmap = image,
-                contentDescription = "$label 图标",
+                contentDescription = stringResource(R.string.app_icon_description, label),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )

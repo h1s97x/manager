@@ -32,12 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppSort
@@ -45,6 +47,8 @@ import com.zenkit.manager.domain.model.InstalledAppInfo
 import com.zenkit.manager.ui.ManagerRoute
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
+import com.zenkit.manager.ui.appFilterLabel
+import com.zenkit.manager.ui.appSortLabel
 import com.zenkit.manager.ui.components.EmptyState
 import com.zenkit.manager.ui.components.IconActionButton
 import com.zenkit.manager.ui.components.InlineNotice
@@ -55,6 +59,8 @@ import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.components.SkeletonList
 import com.zenkit.manager.ui.components.StatusPill
+import com.zenkit.manager.ui.localizedDate
+import com.zenkit.manager.ui.localizedError
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
@@ -70,6 +76,7 @@ fun AppsScreen(
 ) {
     val palette = LocalManagerColors.current
     val apps = state.apps
+    val appsError = localizedError(apps.error, apps.errorResId)
     val visible = remember(apps.apps, apps.sort, apps.filter, apps.query) { apps.visibleApps }
     val firstLoad = apps.loading && apps.apps.isEmpty()
     val emptyAction: (() -> Unit)? = when {
@@ -83,18 +90,18 @@ fun AppsScreen(
     ) {
         item {
             ManagerTopBar(
-                title = "应用管理",
+                title = stringResource(R.string.apps_title),
                 subtitle = if (firstLoad) {
-                    "正在读取已安装应用…"
+                    stringResource(R.string.apps_loading)
                 } else {
-                    "共 ${apps.apps.size} 个 · 第三方 ${apps.userCount} 个 · 系统 ${apps.systemCount} 个"
+                    stringResource(R.string.apps_summary, apps.apps.size, apps.userCount, apps.systemCount)
                 },
                 large = true,
                 actions = {
                     IconActionButton(
                         glyph = ManagerGlyph.REFRESH,
                         onClick = viewModel::refreshApps,
-                        contentDescription = "刷新应用列表",
+                        contentDescription = stringResource(R.string.apps_refresh),
                         enabled = !apps.loading,
                     )
                 },
@@ -128,12 +135,12 @@ fun AppsScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = "应用总占用",
+                                    text = stringResource(R.string.apps_total_storage),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = palette.onAccentSoft.copy(alpha = 0.72f),
                                 )
                                 Text(
-                                    text = if (firstLoad) "读取中…" else Formatters.formatBytes(apps.totalBytes),
+                                    text = if (firstLoad) stringResource(R.string.apps_loading_short) else Formatters.formatBytes(apps.totalBytes),
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = palette.onAccentSoft,
                                 )
@@ -150,11 +157,11 @@ fun AppsScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = if (firstLoad) {
-                                "正在读取应用大小…"
+                                stringResource(R.string.apps_reading_sizes)
                             } else if (apps.exactSizes) {
-                                "大小包含安装包、数据与缓存（来自系统统计）"
+                                stringResource(R.string.apps_exact_size_hint)
                             } else {
-                                "当前仅统计安装包体积，未包含应用数据与缓存"
+                                stringResource(R.string.apps_estimate_size_hint)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.onAccentSoft.copy(alpha = 0.76f),
@@ -172,11 +179,11 @@ fun AppsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         InlineNotice(
-                            text = "授予「使用情况访问」权限后，可通过系统接口读取每个应用的精确大小（安装包 + 数据 + 缓存）。",
+                            text = stringResource(R.string.apps_usage_hint),
                             glyph = ManagerGlyph.USAGE,
                         )
                         SecondaryButton(
-                            text = "前往授权使用情况访问",
+                            text = stringResource(R.string.app_detail_grant_usage),
                             onClick = viewModel::openUsageAccessSettings,
                             modifier = Modifier.fillMaxWidth(),
                             glyph = ManagerGlyph.USAGE,
@@ -190,12 +197,12 @@ fun AppsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         InlineNotice(
-                            text = "应用列表读取失败：${apps.error}",
+                            text = stringResource(R.string.apps_load_failed_prefix, appsError),
                             glyph = ManagerGlyph.WARNING,
                             tint = palette.danger,
                         )
                         SecondaryButton(
-                            text = "重新读取",
+                            text = stringResource(R.string.apps_retry),
                             onClick = viewModel::refreshApps,
                             modifier = Modifier.fillMaxWidth(),
                             glyph = ManagerGlyph.REFRESH,
@@ -205,8 +212,8 @@ fun AppsScreen(
 
                 Column(modifier = Modifier.staggeredEntrance(2)) {
                     SectionHeader(
-                        title = "排序与筛选",
-                        subtitle = "按大小排序可快速发现占用较大的应用",
+                        title = stringResource(R.string.apps_sort_filter),
+                        subtitle = stringResource(R.string.apps_sort_filter_hint),
                     )
                     ManagerCard {
                         Column {
@@ -216,7 +223,7 @@ fun AppsScreen(
                             ) {
                                 AppFilter.entries.forEach { filter ->
                                     ManagerChip(
-                                        text = filter.label,
+                                        text = appFilterLabel(filter),
                                         selected = apps.filter == filter,
                                         onClick = { viewModel.changeAppFilter(filter) },
                                         modifier = Modifier.weight(1f),
@@ -230,7 +237,7 @@ fun AppsScreen(
                             ) {
                                 AppSort.entries.forEach { sort ->
                                     ManagerChip(
-                                        text = sort.label,
+                                        text = appSortLabel(sort),
                                         selected = apps.sort == sort,
                                         onClick = { viewModel.changeAppSort(sort) },
                                         modifier = Modifier.weight(1f),
@@ -248,11 +255,11 @@ fun AppsScreen(
                 )
 
                 SectionHeader(
-                    title = "应用列表",
+                    title = stringResource(R.string.apps_list_title),
                     subtitle = when {
-                        firstLoad -> "正在读取已安装应用…"
-                        apps.searching -> "搜索「${apps.query.trim()}」· 显示 ${visible.size} 个"
-                        else -> "当前显示 ${visible.size} 个"
+                        firstLoad -> stringResource(R.string.apps_loading)
+                        apps.searching -> stringResource(R.string.apps_search_result, apps.query.trim(), visible.size)
+                        else -> stringResource(R.string.apps_showing_count, visible.size)
                     },
                 )
             }
@@ -264,20 +271,20 @@ fun AppsScreen(
                     EmptyState(
                         glyph = ManagerGlyph.APPS,
                         title = when {
-                            apps.apps.isEmpty() && apps.error != null -> "应用列表读取失败"
-                            apps.apps.isEmpty() -> "未读取到应用"
-                            apps.searching -> "没有找到匹配的应用"
-                            else -> "没有符合条件的应用"
+                            apps.apps.isEmpty() && apps.error != null -> stringResource(R.string.apps_load_failed_title)
+                            apps.apps.isEmpty() -> stringResource(R.string.apps_empty_no_apps)
+                            apps.searching -> stringResource(R.string.apps_empty_no_match)
+                            else -> stringResource(R.string.apps_empty_no_filter_match)
                         },
                         message = when {
-                            apps.apps.isEmpty() && apps.error != null -> "${apps.error}，可尝试重新读取。"
-                            apps.apps.isEmpty() -> "未读取到已安装应用，可尝试重新读取。"
-                            apps.searching -> "没有名称或包名匹配的应用，换个关键词或清空搜索试试。"
-                            else -> "当前筛选条件下没有应用，换个条件试试。"
+                            apps.apps.isEmpty() && apps.error != null -> stringResource(R.string.apps_empty_failed_message, appsError)
+                            apps.apps.isEmpty() -> stringResource(R.string.apps_empty_unloaded_message)
+                            apps.searching -> stringResource(R.string.apps_empty_search_message)
+                            else -> stringResource(R.string.apps_empty_filter_message)
                         },
                         actionText = when {
-                            apps.apps.isEmpty() -> "重新读取"
-                            apps.searching -> "清空搜索"
+                            apps.apps.isEmpty() -> stringResource(R.string.apps_retry)
+                            apps.searching -> stringResource(R.string.apps_clear_search)
                             else -> null
                         },
                         onAction = emptyAction,
@@ -311,6 +318,7 @@ private fun AppSearchField(
 ) {
     val palette = LocalManagerColors.current
     val focusManager = LocalFocusManager.current
+    val clearSearchDescription = stringResource(R.string.apps_clear_search)
     val shape = ManagerShapes.Pill
     BasicTextField(
         value = query,
@@ -337,7 +345,7 @@ private fun AppSearchField(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
                         Text(
-                            text = "搜索应用名称或包名",
+                            text = stringResource(R.string.apps_search_placeholder),
                             style = MaterialTheme.typography.bodyMedium,
                             color = palette.muted,
                             maxLines = 1,
@@ -355,7 +363,7 @@ private fun AppSearchField(
                                 onQueryChange("")
                                 focusManager.clearFocus()
                             }
-                            .semantics { contentDescription = "清除搜索" },
+                            .semantics { contentDescription = clearSearchDescription },
                         contentAlignment = Alignment.Center,
                     ) {
                         ManagerIcon(glyph = ManagerGlyph.CLOSE, size = 16.dp, tint = palette.muted)
@@ -412,7 +420,7 @@ fun AppRowContent(app: InstalledAppInfo) {
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "版本 ${app.versionName} · 目标 SDK ${app.targetSdk}",
+                text = stringResource(R.string.apps_row_version, app.versionName, app.targetSdk),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
                 maxLines = 1,
@@ -420,7 +428,7 @@ fun AppRowContent(app: InstalledAppInfo) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "安装于 ${Formatters.formatDate(app.firstInstallTime)}",
+                text = stringResource(R.string.apps_row_installed, localizedDate(app.firstInstallTime)),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
                 maxLines = 1,
@@ -436,9 +444,9 @@ fun AppRowContent(app: InstalledAppInfo) {
             )
             Spacer(Modifier.height(3.dp))
             if (app.size.exact) {
-                StatusPill(text = "精确", tone = successTone(palette))
+                StatusPill(text = stringResource(R.string.apps_badge_exact), tone = successTone(palette))
             } else {
-                StatusPill(text = "安装包估算")
+                StatusPill(text = stringResource(R.string.apps_badge_estimate))
             }
         }
         Spacer(Modifier.width(2.dp))
@@ -452,5 +460,5 @@ fun AppRowContent(app: InstalledAppInfo) {
 
 @Composable
 fun SystemTag() {
-    StatusPill(text = "系统")
+    StatusPill(text = stringResource(R.string.apps_badge_system))
 }

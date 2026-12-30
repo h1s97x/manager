@@ -99,4 +99,12 @@ class FormattersTest {
         assertEquals("1.0 万", Formatters.formatCount(10_000))
         assertEquals("2.5 万", Formatters.formatCount(25_000))
     }
+
+    @Test
+    fun unknownDateTextCanBeLocalizedByCaller() {
+        assertEquals("Unknown", Formatters.formatDateTime(0L, unknown = "Unknown"))
+        assertEquals("不明", Formatters.formatDate(-1L, unknown = "不明"))
+        assertEquals("2023-11-14 22:13", Formatters.formatDateTime(1_700_000_000_000L, ZoneId.of("UTC"), "Unknown"))
+        assertEquals("2023-11-14", Formatters.formatDate(1_700_000_000_000L, ZoneId.of("UTC"), "不明"))
+    }
 }

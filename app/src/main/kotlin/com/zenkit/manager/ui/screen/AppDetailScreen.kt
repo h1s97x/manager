@@ -30,9 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.model.InstalledAppInfo
 import com.zenkit.manager.ui.ManagerUiState
@@ -48,6 +50,7 @@ import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.components.SkeletonList
 import com.zenkit.manager.ui.components.StatusPill
 import com.zenkit.manager.ui.components.VerticalDivider
+import com.zenkit.manager.ui.localizedDateTime
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerShapes
@@ -72,7 +75,7 @@ fun AppDetailScreen(
             .padding(bottom = 28.dp),
     ) {
         ManagerTopBar(
-            title = "应用详情",
+            title = stringResource(R.string.app_detail_title),
             subtitle = app?.label ?: packageName,
             onBack = viewModel::closeRoute,
         )
@@ -84,9 +87,9 @@ fun AppDetailScreen(
             } else {
                 EmptyState(
                     glyph = ManagerGlyph.APPS,
-                    title = "应用不存在或已卸载",
-                    message = "该应用可能已被卸载，或应用列表尚未刷新。",
-                    actionText = "返回应用列表",
+                    title = stringResource(R.string.app_detail_missing),
+                    message = stringResource(R.string.app_detail_missing_message),
+                    actionText = stringResource(R.string.app_detail_back),
                     onAction = viewModel::closeRoute,
                 )
             }
@@ -103,11 +106,11 @@ fun AppDetailScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         InlineNotice(
-                            text = "精确大小需要授予「使用情况访问」权限；当前仅显示安装包体积估算，通常小于实际占用。",
+                            text = stringResource(R.string.app_detail_exact_hint),
                             glyph = ManagerGlyph.INFO,
                         )
                         SecondaryButton(
-                            text = "前往授权使用情况访问",
+                            text = stringResource(R.string.app_detail_grant_usage),
                             onClick = viewModel::openUsageAccessSettings,
                             modifier = Modifier.fillMaxWidth(),
                             glyph = ManagerGlyph.USAGE,
@@ -117,23 +120,23 @@ fun AppDetailScreen(
 
                 ManagerCard(modifier = Modifier.staggeredEntrance(2)) {
                     Column {
-                        CardHeading(glyph = ManagerGlyph.INFO, title = "基本信息")
+                        CardHeading(glyph = ManagerGlyph.INFO, title = stringResource(R.string.app_detail_basic_info))
                         Spacer(Modifier.height(6.dp))
-                        AppInfoRow(label = "应用包名", value = app.packageName)
+                        AppInfoRow(label = stringResource(R.string.app_detail_package), value = app.packageName)
                         VerticalDivider(inset = 2.dp)
-                        AppInfoRow(label = "版本名称", value = app.versionName)
+                        AppInfoRow(label = stringResource(R.string.app_detail_version_name), value = app.versionName)
                         VerticalDivider(inset = 2.dp)
-                        AppInfoRow(label = "目标版本", value = "Android ${apiToAndroidVersion(app.targetSdk)}（API ${app.targetSdk}）")
+                        AppInfoRow(label = stringResource(R.string.app_detail_target_sdk), value = "Android ${apiToAndroidVersion(app.targetSdk)}（API ${app.targetSdk}）")
                         VerticalDivider(inset = 2.dp)
-                        AppInfoRow(label = "最低版本", value = "Android ${apiToAndroidVersion(app.minSdk)}（API ${app.minSdk}）")
+                        AppInfoRow(label = stringResource(R.string.app_detail_min_sdk), value = "Android ${apiToAndroidVersion(app.minSdk)}（API ${app.minSdk}）")
                         VerticalDivider(inset = 2.dp)
-                        AppInfoRow(label = "安装时间", value = Formatters.formatDateTime(app.firstInstallTime))
+                        AppInfoRow(label = stringResource(R.string.app_detail_installed), value = localizedDateTime(app.firstInstallTime))
                         VerticalDivider(inset = 2.dp)
-                        AppInfoRow(label = "更新时间", value = Formatters.formatDateTime(app.lastUpdateTime))
+                        AppInfoRow(label = stringResource(R.string.app_detail_updated), value = localizedDateTime(app.lastUpdateTime))
                         VerticalDivider(inset = 2.dp)
                         AppInfoRow(
-                            label = "应用来源",
-                            value = if (app.isSystem) "系统应用" else "用户安装",
+                            label = stringResource(R.string.app_detail_source),
+                            value = if (app.isSystem) stringResource(R.string.app_detail_system_app) else stringResource(R.string.app_detail_user_installed),
                         )
                     }
                 }
@@ -143,18 +146,18 @@ fun AppDetailScreen(
                         Column {
                             CardHeading(
                                 glyph = ManagerGlyph.STORAGE,
-                                title = "存储占用明细",
+                                title = stringResource(R.string.app_detail_storage_breakdown),
                                 tone = successTone(palette),
                             )
                             Spacer(Modifier.height(6.dp))
-                            AppInfoRow(label = "安装包", value = Formatters.formatBytes(app.size.apkBytes))
+                            AppInfoRow(label = stringResource(R.string.app_detail_apk), value = Formatters.formatBytes(app.size.apkBytes))
                             VerticalDivider(inset = 2.dp)
-                            AppInfoRow(label = "应用数据", value = Formatters.formatBytes(app.size.dataBytes))
+                            AppInfoRow(label = stringResource(R.string.app_detail_app_data), value = Formatters.formatBytes(app.size.dataBytes))
                             VerticalDivider(inset = 2.dp)
-                            AppInfoRow(label = "其中缓存", value = Formatters.formatBytes(app.size.cacheBytes))
+                            AppInfoRow(label = stringResource(R.string.app_detail_cache), value = Formatters.formatBytes(app.size.cacheBytes))
                             VerticalDivider(inset = 2.dp)
                             AppInfoRow(
-                                label = "合计",
+                                label = stringResource(R.string.app_detail_total),
                                 value = Formatters.formatBytes(app.size.totalBytes),
                                 emphasize = true,
                             )
@@ -167,27 +170,27 @@ fun AppDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     PrimaryButton(
-                        text = "打开系统应用详情",
+                        text = stringResource(R.string.app_detail_open_system),
                         onClick = { viewModel.openAppDetails(app.packageName) },
                         modifier = Modifier.fillMaxWidth(),
                         glyph = ManagerGlyph.EXTERNAL,
                     )
                     SecondaryButton(
-                        text = "通知设置",
+                        text = stringResource(R.string.app_detail_notification),
                         onClick = { viewModel.openNotificationSettings(app.packageName) },
                         modifier = Modifier.fillMaxWidth(),
                         glyph = ManagerGlyph.NOTIFICATION,
                     )
                     if (!app.isSystem) {
                         SecondaryButton(
-                            text = "卸载应用",
+                            text = stringResource(R.string.app_detail_uninstall),
                             onClick = { showUninstallConfirm = true },
                             modifier = Modifier.fillMaxWidth(),
                             glyph = ManagerGlyph.TRASH,
                             tint = palette.danger,
                         )
                         Text(
-                            text = "卸载前会再次确认，并由系统卸载确认框完成操作。",
+                            text = stringResource(R.string.app_detail_uninstall_hint),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.muted,
                             textAlign = TextAlign.Center,
@@ -195,7 +198,7 @@ fun AppDetailScreen(
                         )
                     } else {
                         InlineNotice(
-                            text = "系统应用无法直接卸载，可在系统应用详情中停用或管理。",
+                            text = stringResource(R.string.app_detail_system_uninstall_hint),
                             glyph = ManagerGlyph.LOCK,
                             tint = palette.warning,
                         )
@@ -207,9 +210,9 @@ fun AppDetailScreen(
 
     if (showUninstallConfirm && app != null) {
         ConfirmDialog(
-            title = "确认卸载应用？",
-            message = "将卸载「${app.label}」及其数据，操作由系统卸载确认框完成，卸载后可能无法恢复。",
-            confirmText = "去卸载",
+            title = stringResource(R.string.app_detail_uninstall_confirm_title),
+            message = stringResource(R.string.app_detail_uninstall_confirm_message, app.label),
+            confirmText = stringResource(R.string.app_detail_uninstall_action),
             onConfirm = {
                 showUninstallConfirm = false
                 viewModel.uninstallApp(app.packageName)
@@ -309,9 +312,9 @@ private fun AppHeroCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                StatusPill(text = if (app.isSystem) "系统应用" else "用户应用", tone = tagTone)
-                StatusPill(text = "版本 ${app.versionName}", tone = tagTone)
-                StatusPill(text = "目标 SDK ${app.targetSdk}", tone = tagTone)
+                StatusPill(text = if (app.isSystem) stringResource(R.string.app_detail_system_app) else stringResource(R.string.app_detail_user_app), tone = tagTone)
+                StatusPill(text = stringResource(R.string.app_detail_version, app.versionName), tone = tagTone)
+                StatusPill(text = stringResource(R.string.app_detail_target_sdk_value, app.targetSdk), tone = tagTone)
             }
             Spacer(Modifier.height(14.dp))
             Text(
@@ -322,9 +325,9 @@ private fun AppHeroCard(
             Spacer(Modifier.height(4.dp))
             Text(
                 text = if (app.size.exact) {
-                    "安装包 ${Formatters.formatBytes(app.size.apkBytes)} · 数据 ${Formatters.formatBytes(app.size.dataBytes)} · 缓存 ${Formatters.formatBytes(app.size.cacheBytes)}"
+                    stringResource(R.string.app_detail_size_breakdown, Formatters.formatBytes(app.size.apkBytes), Formatters.formatBytes(app.size.dataBytes), Formatters.formatBytes(app.size.cacheBytes))
                 } else {
-                    "仅安装包体积估算（未包含数据与缓存）"
+                    stringResource(R.string.app_detail_estimate_only)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.text.copy(alpha = 0.64f),

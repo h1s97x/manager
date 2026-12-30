@@ -28,14 +28,22 @@ object Formatters {
         return String.format(Locale.ROOT, "%.1f %s", value, UNITS[unit])
     }
 
-    fun formatDateTime(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
-        if (millis <= 0L) return "未知"
+    fun formatDateTime(
+        millis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        unknown: String = "未知",
+    ): String {
+        if (millis <= 0L) return unknown
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.CHINA)
         return Instant.ofEpochMilli(millis).atZone(zoneId).format(formatter)
     }
 
-    fun formatDate(millis: Long, zoneId: ZoneId = ZoneId.systemDefault()): String {
-        if (millis <= 0L) return "未知"
+    fun formatDate(
+        millis: Long,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+        unknown: String = "未知",
+    ): String {
+        if (millis <= 0L) return unknown
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.CHINA)
         return Instant.ofEpochMilli(millis).atZone(zoneId).format(formatter)
     }

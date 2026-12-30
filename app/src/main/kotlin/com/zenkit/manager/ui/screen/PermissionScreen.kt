@@ -30,9 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zenkit.manager.BuildConfig
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
@@ -78,7 +80,7 @@ fun PermissionScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 28.dp),
     ) {
-        ManagerTopBar(title = "存储权限", subtitle = "权限引导", large = true)
+        ManagerTopBar(title = stringResource(R.string.perm_title), subtitle = stringResource(R.string.perm_subtitle), large = true)
 
         Column(
             modifier = Modifier.padding(horizontal = 20.dp),
@@ -112,7 +114,7 @@ fun PermissionScreen(
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "开启存储权限",
+                    text = stringResource(R.string.home_grant_storage),
                     style = MaterialTheme.typography.headlineSmall,
                     color = palette.text,
                     textAlign = TextAlign.Center,
@@ -120,9 +122,9 @@ fun PermissionScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = if (needsAllFiles) {
-                        "Android 11 及以上需要「所有文件访问权限」，才能统计共享存储中的图片、视频、文档、安装包等文件，并找出大文件、缓存目录与空文件夹。"
+                        stringResource(R.string.perm_enable_title)
                     } else {
-                        "当前系统需要授予存储读写权限，才能扫描共享存储中的文件并执行清理。"
+                        stringResource(R.string.perm_all_files_description)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.muted,
@@ -141,16 +143,16 @@ fun PermissionScreen(
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "权限用途",
+                            text = stringResource(R.string.perm_legacy_description),
                             style = MaterialTheme.typography.titleMedium,
                             color = palette.text,
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    PermissionReason("统计图片、视频、音频、文档、安装包等分类占用与文件数量")
-                    PermissionReason("发现 50 MB 以上的大文件，删除前必须二次确认")
-                    PermissionReason("给出缓存目录与空文件夹清理建议")
-                    PermissionReason("全部在本机处理，不联网、不上传")
+                    PermissionReason(stringResource(R.string.perm_purpose_title))
+                    PermissionReason(stringResource(R.string.perm_purpose_categories))
+                    PermissionReason(stringResource(R.string.perm_purpose_large))
+                    PermissionReason(stringResource(R.string.perm_purpose_cache))
                 }
             }
 
@@ -165,20 +167,20 @@ fun PermissionScreen(
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "授权步骤",
+                            text = stringResource(R.string.perm_purpose_offline),
                             style = MaterialTheme.typography.titleMedium,
                             color = palette.text,
                         )
                     }
                     Spacer(Modifier.height(10.dp))
                     if (needsAllFiles) {
-                        PermissionStep(1, "点击下方「前往授权设置」")
-                        PermissionStep(2, "在系统页面找到「手机管家」，打开「允许访问所有文件」开关")
-                        PermissionStep(3, "返回本应用，存储分析会自动开始")
+                        PermissionStep(1, stringResource(R.string.perm_steps_title))
+                        PermissionStep(2, stringResource(R.string.perm_step_all_files_1))
+                        PermissionStep(3, stringResource(R.string.perm_step_all_files_2))
                     } else {
-                        PermissionStep(1, "点击下方「授予存储权限」")
-                        PermissionStep(2, "在系统弹窗中选择「允许」")
-                        PermissionStep(3, "返回本应用，存储分析会自动开始")
+                        PermissionStep(1, stringResource(R.string.perm_step_all_files_3))
+                        PermissionStep(2, stringResource(R.string.perm_step_legacy_1))
+                        PermissionStep(3, stringResource(R.string.perm_step_all_files_2))
                     }
                 }
             }
@@ -188,7 +190,7 @@ fun PermissionScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 PrimaryButton(
-                    text = if (needsAllFiles) "前往授权设置" else "授予存储权限",
+                    text = if (needsAllFiles) stringResource(R.string.perm_step_legacy_2) else stringResource(R.string.perm_step_legacy_3),
                     onClick = {
                         if (needsAllFiles) viewModel.openAllFilesSettings() else permissionLauncher.launch(legacyPermissions)
                     },
@@ -196,7 +198,7 @@ fun PermissionScreen(
                     glyph = ManagerGlyph.SHIELD,
                 )
                 SecondaryButton(
-                    text = "重新检查授权",
+                    text = stringResource(R.string.perm_open_settings),
                     onClick = viewModel::onResume,
                     modifier = Modifier.fillMaxWidth(),
                     glyph = ManagerGlyph.REFRESH,
@@ -204,7 +206,7 @@ fun PermissionScreen(
                 if (!needsAllFiles && legacyDenied) {
                     // 传统权限被拒绝后可能不再弹出系统授权框，提供应用详情入口便于手动开启。
                     SecondaryButton(
-                        text = "前往应用详情手动授权",
+                        text = stringResource(R.string.perm_grant_storage),
                         onClick = { viewModel.openAppDetails(BuildConfig.APPLICATION_ID) },
                         modifier = Modifier.fillMaxWidth(),
                         glyph = ManagerGlyph.SETTINGS,
@@ -214,7 +216,7 @@ fun PermissionScreen(
 
             if (!needsAllFiles && legacyDenied) {
                 InlineNotice(
-                    text = "未获得存储读写权限。若系统不再弹出授权弹窗，请在应用详情 → 权限中手动开启存储权限。",
+                    text = stringResource(R.string.perm_check_again),
                     glyph = ManagerGlyph.WARNING,
                     tint = palette.warning,
                     modifier = Modifier.staggeredEntrance(4),
@@ -222,7 +224,7 @@ fun PermissionScreen(
             }
 
             InlineNotice(
-                text = "本应用完全离线运行，不申请网络权限；文件名称、大小等信息只在本机读取与展示。",
+                text = stringResource(R.string.perm_open_app_settings),
                 glyph = ManagerGlyph.LOCK,
                 tint = palette.success,
                 modifier = Modifier.staggeredEntrance(5),

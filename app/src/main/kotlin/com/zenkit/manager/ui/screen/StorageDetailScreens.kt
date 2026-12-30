@@ -28,10 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.FileRecord
@@ -40,6 +42,7 @@ import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.ui.ManagerRoute
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
+import com.zenkit.manager.ui.categoryLabel
 import com.zenkit.manager.ui.components.ConfirmDialog
 import com.zenkit.manager.ui.components.EmptyState
 import com.zenkit.manager.ui.components.IconBadge
@@ -49,6 +52,8 @@ import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.components.VerticalDivider
+import com.zenkit.manager.ui.localizedDate
+import com.zenkit.manager.ui.localizedDateTime
 import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
@@ -77,8 +82,8 @@ fun CategoryDetailScreen(
             .padding(bottom = 28.dp),
     ) {
         ManagerTopBar(
-            title = category.label,
-            subtitle = "$fileCount 个文件 · ${Formatters.formatBytes(totalBytes)}",
+            title = categoryLabel(category),
+            subtitle = stringResource(R.string.detail_files_summary, fileCount, Formatters.formatBytes(totalBytes)),
             onBack = viewModel::closeRoute,
         )
         Column(
@@ -88,9 +93,9 @@ fun CategoryDetailScreen(
             if (result == null) {
                 EmptyState(
                     glyph = ManagerGlyph.STORAGE,
-                    title = "暂无扫描结果",
-                    message = "请先在存储页完成一次扫描。",
-                    actionText = "返回",
+                    title = stringResource(R.string.detail_no_result_title),
+                    message = stringResource(R.string.detail_no_result_message),
+                    actionText = stringResource(R.string.detail_back),
                     onAction = viewModel::closeRoute,
                 )
             } else {
@@ -104,7 +109,7 @@ fun CategoryDetailScreen(
                 )
                 if (result.truncated) {
                     InlineNotice(
-                        text = "扫描结果已截断，当前列表可能不完整。",
+                        text = stringResource(R.string.detail_truncated),
                         glyph = ManagerGlyph.WARNING,
                         tint = palette.warning,
                     )
@@ -113,8 +118,8 @@ fun CategoryDetailScreen(
                 if (files.isEmpty()) {
                     EmptyState(
                         glyph = categoryGlyph(category),
-                        title = "该类别暂无文件",
-                        message = "扫描到的${category.label}文件会显示在这里。",
+                        title = stringResource(R.string.detail_empty_category_title),
+                        message = stringResource(R.string.detail_empty_category_message, categoryLabel(category)),
                     )
                 } else {
                     val groups = remember(files, result.rootPath) {
@@ -125,8 +130,12 @@ fun CategoryDetailScreen(
                             val relativeDir = relativeDisplayPath(result.rootPath, group.directory.path)
                             val isRootGroup = relativeDir == "/"
                             SectionHeader(
-                                title = if (isRootGroup) "根目录" else group.directory.name,
-                                subtitle = "${if (isRootGroup) "共享存储根目录" else relativeDir} · ${group.files.size} 个",
+                                title = if (isRootGroup) stringResource(R.string.common_root_dir) else group.directory.name,
+                                subtitle = if (isRootGroup) {
+                                    stringResource(R.string.detail_root_group_subtitle, group.files.size)
+                                } else {
+                                    stringResource(R.string.detail_group_subtitle, relativeDir, group.files.size)
+                                },
                             )
                             ManagerCard {
                                 Column {
@@ -187,19 +196,19 @@ private fun CategoryHero(
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "${category.label}文件",
+                    text = stringResource(R.string.detail_category_files, categoryLabel(category)),
                     style = MaterialTheme.typography.labelLarge,
                     color = palette.text.copy(alpha = 0.72f),
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${Formatters.formatBytes(totalBytes)} · $fileCount 个",
+                    text = stringResource(R.string.detail_group_meta, Formatters.formatBytes(totalBytes), fileCount),
                     style = MaterialTheme.typography.headlineSmall,
                     color = palette.text,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "占已扫描空间 ${Formatters.percent(totalBytes, totalScannedBytes)}%",
+                    text = stringResource(R.string.detail_percent_of_scanned, Formatters.percent(totalBytes, totalScannedBytes)),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.text.copy(alpha = 0.64f),
                 )
@@ -248,7 +257,7 @@ private fun CompactFileRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${Formatters.formatDate(record.lastModified)} · ${relativeDisplayPath(rootPath, record.path).substringBeforeLast('/', "/").ifEmpty { "/" }}",
+                text = "${localizedDate(record.lastModified)} · ${relativeDisplayPath(rootPath, record.path).substringBeforeLast('/', "/").ifEmpty { "/" }}",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
                 maxLines = 1,
@@ -284,9 +293,9 @@ fun FileDetailScreen(
     val directory = relative.substringBeforeLast('/', missingDelimiterValue = "/").ifEmpty { "/" }
     val extension = record.name.substringAfterLast('.', "").uppercase()
     val typeText = if (extension.isNotEmpty() && extension.length <= 8) {
-        "${record.category.label} · $extension"
+        "${categoryLabel(record.category)} · $extension"
     } else {
-        record.category.label
+        categoryLabel(record.category)
     }
 
     Column(
@@ -296,8 +305,8 @@ fun FileDetailScreen(
             .padding(bottom = 28.dp),
     ) {
         ManagerTopBar(
-            title = "文件详情",
-            subtitle = record.category.label,
+            title = stringResource(R.string.detail_file_title),
+            subtitle = categoryLabel(record.category),
             onBack = viewModel::closeRoute,
         )
         Column(
@@ -308,20 +317,20 @@ fun FileDetailScreen(
 
             ManagerCard(modifier = Modifier.staggeredEntrance(1)) {
                 Column {
-                    DetailRow(label = "文件大小", value = Formatters.formatBytes(record.sizeBytes))
+                    DetailRow(label = stringResource(R.string.detail_file_size), value = Formatters.formatBytes(record.sizeBytes))
                     VerticalDivider(inset = 2.dp)
-                    DetailRow(label = "文件类型", value = typeText)
+                    DetailRow(label = stringResource(R.string.detail_file_type), value = typeText)
                     VerticalDivider(inset = 2.dp)
-                    DetailRow(label = "修改时间", value = Formatters.formatDateTime(record.lastModified))
+                    DetailRow(label = stringResource(R.string.detail_file_modified), value = localizedDateTime(record.lastModified))
                     VerticalDivider(inset = 2.dp)
-                    DetailRow(label = "所在目录", value = directory)
+                    DetailRow(label = stringResource(R.string.detail_file_directory), value = directory)
                 }
             }
 
             ManagerCard(modifier = Modifier.staggeredEntrance(2)) {
                 Column {
                     Text(
-                        text = "完整路径",
+                        text = stringResource(R.string.detail_file_path),
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.muted,
                     )
@@ -336,7 +345,7 @@ fun FileDetailScreen(
 
             Column(modifier = Modifier.staggeredEntrance(3)) {
                 SecondaryButton(
-                    text = "删除文件",
+                    text = stringResource(R.string.detail_delete_file),
                     onClick = { showConfirm = true },
                     enabled = !state.cleaning && !state.scan.scanning,
                     modifier = Modifier.fillMaxWidth(),
@@ -345,7 +354,7 @@ fun FileDetailScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "删除前会再次确认，删除后文件无法恢复。",
+                    text = stringResource(R.string.detail_delete_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted,
                     textAlign = TextAlign.Center,
@@ -357,9 +366,10 @@ fun FileDetailScreen(
 
     if (showConfirm) {
         ConfirmDialog(
-            title = "确认删除文件？",
-            message = "将永久删除「${record.name}」（${Formatters.formatBytes(record.sizeBytes)}），删除后无法恢复。",
-            confirmText = if (state.cleaningKind == CleanupKind.FILE_DELETE) "正在删除…" else "确认删除",
+            title = stringResource(R.string.detail_delete_confirm_title),
+            message = stringResource(R.string.detail_delete_confirm_message, record.name, Formatters.formatBytes(record.sizeBytes)),
+            confirmText = if (state.cleaningKind == CleanupKind.FILE_DELETE) stringResource(R.string.detail_deleting) else stringResource(R.string.detail_delete_confirm_action),
+            confirmEnabled = state.cleaningKind != CleanupKind.FILE_DELETE,
             onConfirm = {
                 if (!state.cleaning && !state.scan.scanning) {
                     showConfirm = false
@@ -433,7 +443,7 @@ private fun FileHero(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "${record.category.label}文件",
+                text = stringResource(R.string.detail_record_category_files, categoryLabel(record.category)),
                 style = MaterialTheme.typography.labelMedium,
                 color = palette.text.copy(alpha = 0.64f),
             )

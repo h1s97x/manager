@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -82,12 +83,20 @@ fun ManagerApp(viewModel: ManagerViewModel) {
         val palette = LocalManagerColors.current
         val snackbarHostState = remember { SnackbarHostState() }
         val message = state.message
+        val messageText = message?.let { current ->
+            val resourceId = current.resourceId
+            if (resourceId != null) {
+                stringResource(resourceId, *current.args.toTypedArray())
+            } else {
+                current.text
+            }
+        }
         // 消息关闭后 Snackbar 仍有退场动画，保留上一条消息的错误标记避免配色提前跳变。
         var lastMessageWasError by remember { mutableStateOf(false) }
-        LaunchedEffect(message?.id) {
-            if (message != null) {
+        LaunchedEffect(message?.id, messageText) {
+            if (message != null && messageText != null) {
                 lastMessageWasError = message.isError
-                snackbarHostState.showSnackbar(message = message.text)
+                snackbarHostState.showSnackbar(message = messageText)
                 viewModel.dismissMessage(message.id)
             }
         }
@@ -244,7 +253,7 @@ private fun ManagerBottomBar(
                     )
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = tab.label,
+                        text = tabLabel(tab),
                         style = MaterialTheme.typography.labelMedium,
                         color = tint,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,

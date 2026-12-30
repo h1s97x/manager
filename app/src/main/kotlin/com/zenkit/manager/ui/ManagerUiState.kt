@@ -33,6 +33,7 @@ data class OverviewState(
     val loading: Boolean = true,
     val overview: DeviceOverview? = null,
     val error: String? = null,
+    val errorResId: Int? = null,
 )
 
 data class ScanState(
@@ -41,6 +42,7 @@ data class ScanState(
     val error: String? = null,
     val hasScanned: Boolean = false,
     val fromCache: Boolean = false,
+    val errorResId: Int? = null,
 )
 
 data class AppsState(
@@ -51,6 +53,7 @@ data class AppsState(
     val filter: AppFilter = AppFilter.ALL,
     val query: String = "",
     val error: String? = null,
+    val errorResId: Int? = null,
 ) {
     val visibleApps: List<InstalledAppInfo> get() = AppSorter.apply(apps, sort, filter, query)
     val searching: Boolean get() = query.isNotBlank()
@@ -63,6 +66,8 @@ data class UiMessage(
     val id: Long,
     val text: String,
     val isError: Boolean = false,
+    val resourceId: Int? = null,
+    val args: List<Any> = emptyList(),
 )
 
 data class ManagerUiState(
