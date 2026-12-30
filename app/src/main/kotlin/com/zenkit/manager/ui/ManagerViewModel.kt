@@ -33,6 +33,7 @@ import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.RecycleBin
 import com.zenkit.manager.domain.model.ScanCacheStore
 import com.zenkit.manager.domain.model.ScanMode
+import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageScanResult
 import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.domain.model.TrashActionResult
@@ -375,7 +376,7 @@ class ManagerViewModel(
         val scanResult = current.scan.result ?: return
         _state.update { it.copy(cleaningKind = CleanupKind.FILE_DELETE) }
         scope.launch {
-            val result = runCatching { storageCleaner.deleteFile(scanResult.rootPath, record.path) }
+            val result = runCatching { storageCleaner.deleteFile(scanResult.rootFor(record.path), record.path) }
             _state.update { it.copy(cleaningKind = null) }
             result.onSuccess { outcome ->
                 if (outcome.removedItems > 0) {
@@ -435,7 +436,11 @@ class ManagerViewModel(
         if (targets.isEmpty()) return
         _state.update { it.copy(cleaningKind = CleanupKind.CACHE) }
         scope.launch {
-            val outcome = runCatching { storageCleaner.cleanCache(result.rootPath, targets) }
+            val outcome = runCatching {
+                cleanByOwnerRoot(result, targets, { it.path }) { root, group ->
+                    storageCleaner.cleanCache(root, group)
+                }
+            }
             _state.update { it.copy(cleaningKind = null) }
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
@@ -483,7 +488,11 @@ class ManagerViewModel(
         if (targets.isEmpty()) return
         _state.update { it.copy(cleaningKind = CleanupKind.EMPTY_DIRS) }
         scope.launch {
-            val outcome = runCatching { storageCleaner.cleanEmptyDirs(result.rootPath, targets) }
+            val outcome = runCatching {
+                cleanByOwnerRoot(result, targets, { it.path }) { root, group ->
+                    storageCleaner.cleanEmptyDirs(root, group)
+                }
+            }
             _state.update { it.copy(cleaningKind = null) }
             outcome.onSuccess { cleaned ->
                 if (cleaned.removedItems == 0 && cleaned.failures.isNotEmpty()) {
@@ -570,22 +579,27 @@ class ManagerViewModel(
             var freed = 0L
             val cacheItems = items.filter { it.kind == CleanupItemKind.CACHE_DIR }
             if (cacheItems.isNotEmpty()) {
-                val cleaned = runCatching {
-                    storageCleaner.cleanCache(
-                        scanResult.rootPath,
-                        cacheItems.map(CleanupPlanner::toCacheSuggestion),
-                    )
-                }
-                cleaned.onSuccess { outcome ->
-                    freed += outcome.freedBytes.coerceAtLeast(0L)
-                    cacheResults(cacheItems, outcome).forEach { byId[it.itemId] = it }
-                }.onFailure { error ->
-                    val detail = errorDetail(error) ?: "未知错误"
-                    cacheItems.forEach { byId[it.id] = failedResult(it, detail) }
+                val groups = StorageRules.groupByOwnerRoot(
+                    scanResult.rootPath,
+                    scanResult.effectiveRoots,
+                    cacheItems,
+                    { it.path },
+                )
+                for ((root, group) in groups) {
+                    val cleaned = runCatching {
+                        storageCleaner.cleanCache(root, group.map(CleanupPlanner::toCacheSuggestion))
+                    }
+                    cleaned.onSuccess { outcome ->
+                        freed += outcome.freedBytes.coerceAtLeast(0L)
+                        cacheResults(group, outcome).forEach { byId[it.itemId] = it }
+                    }.onFailure { error ->
+                        val detail = errorDetail(error) ?: "未知错误"
+                        group.forEach { byId[it.id] = failedResult(it, detail) }
+                    }
                 }
             }
             for (item in items.filter { it.kind != CleanupItemKind.CACHE_DIR }) {
-                val moved = runCatching { recycleBin.moveToTrash(scanResult.rootPath, item) }
+                val moved = runCatching { recycleBin.moveToTrash(scanResult.rootFor(item.path), item) }
                 moved.onSuccess { outcome ->
                     byId[item.id] = if (outcome.entry != null) {
                         CleanItemResult(
@@ -635,7 +649,7 @@ class ManagerViewModel(
         _state.update { it.copy(cleaningKind = CleanupKind.TRASH_MOVE) }
         scope.launch {
             val item = CleanupPlanner.fileItem(record)
-            val moved = runCatching { recycleBin.moveToTrash(scanResult.rootPath, item) }
+            val moved = runCatching { recycleBin.moveToTrash(scanResult.rootFor(item.path), item) }
             _state.update { it.copy(cleaningKind = null) }
             moved.onSuccess { outcome ->
                 if (outcome.entry != null) {
@@ -756,6 +770,40 @@ class ManagerViewModel(
                 )
             }
         }
+    }
+
+    /**
+     * 按所属存储卷分批执行清理并合并结果，保持卷的出现顺序。
+     * 单卷抛出异常时记入 failures（不中断其他卷），异常信息为空时保留空串交由上层回退为「未知错误」。
+     */
+    private suspend fun <T> cleanByOwnerRoot(
+        scanResult: StorageScanResult,
+        targets: List<T>,
+        pathOf: (T) -> String,
+        clean: suspend (rootPath: String, group: List<T>) -> CleanResult,
+    ): CleanResult {
+        val groups = StorageRules.groupByOwnerRoot(scanResult.rootPath, scanResult.effectiveRoots, targets, pathOf)
+        var removed = 0
+        var freed = 0L
+        val failures = ArrayList<String>()
+        val itemResults = ArrayList<CleanItemResult>()
+        for ((root, group) in groups) {
+            val outcome = runCatching { clean(root, group) }
+            outcome.onSuccess { cleaned ->
+                removed += cleaned.removedItems
+                freed += cleaned.freedBytes.coerceAtLeast(0L)
+                failures += cleaned.failures
+                itemResults += cleaned.itemResults
+            }.onFailure { error ->
+                failures += errorDetail(error) ?: ""
+            }
+        }
+        return CleanResult(
+            removedItems = removed,
+            freedBytes = freed,
+            failures = failures,
+            itemResults = itemResults,
+        )
     }
 
     /** 缓存批次结果按条目 id 对齐；清理器没给逐项结果时按批次汇总推断，避免界面出现空结果。 */

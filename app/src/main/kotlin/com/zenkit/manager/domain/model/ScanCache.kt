@@ -8,10 +8,13 @@ interface ScanCacheStore {
 /**
  * 扫描结果缓存编解码：版本化、按行存储、字段做转义以支持任意文件名。
  * 首行 `v1`；`meta` 行缺失或损坏时整体视为无效缓存。
+ * 多卷信息以可选 `root` / `vol` 行追加，旧缓存缺少这两类行时按单主卷解析，旧解码器会忽略未知行。
  */
 object ScanCacheCodec {
     const val VERSION = "v1"
     private const val TAG_META = "meta"
+    private const val TAG_ROOT = "root"
+    private const val TAG_VOLUME = "vol"
     private const val TAG_CATEGORY = "cat"
     private const val TAG_LARGE = "large"
     private const val TAG_EMPTY = "empty"
@@ -31,6 +34,20 @@ object ScanCacheCodec {
                 result.unreadableDirs.toString(),
             ).joinToString("\t"),
         ).append('\n')
+        result.rootPaths.forEach { root ->
+            append(listOf(TAG_ROOT, escape(root)).joinToString("\t")).append('\n')
+        }
+        result.volumes.forEach { volume ->
+            append(
+                listOf(
+                    TAG_VOLUME,
+                    escape(volume.rootPath),
+                    volume.totalBytes.toString(),
+                    volume.totalFiles.toString(),
+                    volume.removable.toString(),
+                ).joinToString("\t"),
+            ).append('\n')
+        }
         result.categories.forEach { summary ->
             append(
                 listOf(
@@ -66,6 +83,8 @@ object ScanCacheCodec {
         val lines = raw.split('\n').filter { it.isNotEmpty() }
         if (lines.firstOrNull()?.trimEnd('\r') != VERSION) return null
         var meta: List<String>? = null
+        val roots = ArrayList<String>()
+        val volumes = ArrayList<StorageVolumeSummary>()
         val categories = ArrayList<CategorySummary>()
         val largeFiles = ArrayList<FileRecord>()
         val emptyDirs = ArrayList<EmptyDirSuggestion>()
@@ -76,6 +95,8 @@ object ScanCacheCodec {
             val parts = lines[index].trimEnd('\r').split('\t')
             when (parts.firstOrNull()) {
                 TAG_META -> meta = parts
+                TAG_ROOT -> parseRoot(parts)?.let(roots::add)
+                TAG_VOLUME -> parseVolume(parts)?.let(volumes::add)
                 TAG_CATEGORY -> parseCategory(parts)?.let(categories::add)
                 TAG_LARGE -> parseRecord(parts)?.let(largeFiles::add)
                 TAG_EMPTY -> parseEmptyDir(parts)?.let(emptyDirs::add)
@@ -92,6 +113,7 @@ object ScanCacheCodec {
         val scannedAt = metaParts[5].toLongOrNull() ?: return null
         val unreadable = metaParts[6].toIntOrNull()?.takeIf { it >= 0 } ?: return null
         if (rootPath.isEmpty()) return null
+        val rootPaths = if (roots.isEmpty()) listOf(rootPath) else (listOf(rootPath) + roots).distinct()
         return StorageScanResult(
             rootPath = rootPath,
             totalBytes = totalBytes,
@@ -104,6 +126,30 @@ object ScanCacheCodec {
             scannedAtMillis = scannedAt,
             unreadableDirs = unreadable,
             files = files,
+            rootPaths = rootPaths,
+            volumes = volumes,
+        )
+    }
+
+    private fun parseRoot(parts: List<String>): String? {
+        if (parts.size != 2) return null
+        val path = unescape(parts[1])
+        if (path.isEmpty()) return null
+        return path
+    }
+
+    private fun parseVolume(parts: List<String>): StorageVolumeSummary? {
+        if (parts.size != 5) return null
+        val rootPath = unescape(parts[1])
+        val totalBytes = parts[2].toLongOrNull()?.takeIf { it >= 0L } ?: return null
+        val totalFiles = parts[3].toIntOrNull()?.takeIf { it >= 0 } ?: return null
+        val removable = parts[4].toBooleanStrictOrNull() ?: return null
+        if (rootPath.isEmpty()) return null
+        return StorageVolumeSummary(
+            rootPath = rootPath,
+            totalBytes = totalBytes,
+            totalFiles = totalFiles,
+            removable = removable,
         )
     }
 

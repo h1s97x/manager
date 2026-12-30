@@ -7,6 +7,7 @@ import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.ScanCacheCodec
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageScanResult
+import com.zenkit.manager.domain.model.StorageVolumeSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -198,6 +199,76 @@ class ScanCacheCodecTest {
         val decoded = ScanCacheCodec.decode(raw)!!
         assertEquals(-5L, decoded.scannedAtMillis)
         assertEquals(-1L, decoded.files.single().lastModified)
+    }
+
+    @Test
+    fun encodeAndDecodeRoundTripPreservesMultiVolumeRootsAndSummaries() {
+        val result = sampleResult().copy(
+            rootPaths = listOf("/storage/emulated/0", "/storage/9C33-6BBD"),
+            volumes = listOf(
+                StorageVolumeSummary("/storage/emulated/0", 150L, 3, removable = false),
+                StorageVolumeSummary("/storage/9C33-6BBD\tcard", 80L, 2, removable = true),
+            ),
+        )
+        val encoded = ScanCacheCodec.encode(result)
+        assertTrue(encoded.contains("\nroot\t/storage/emulated/0\n"))
+        assertTrue(encoded.contains("\nroot\t/storage/9C33-6BBD\n"))
+        assertTrue(encoded.contains("\nvol\t/storage/9C33-6BBD\\tcard\t80\t2\ttrue\n"))
+        assertEquals(result, ScanCacheCodec.decode(encoded))
+    }
+
+    @Test
+    fun decodeSkipsMalformedRootAndVolumeLinesAndKeepsValidOnes() {
+        val raw = listOf(
+            "v1",
+            "meta\t/storage/emulated/0\t10\t1\tfalse\t100\t0",
+            "root\t", // 空路径
+            "root\t/a\tb", // 字段过多
+            "root\t/storage/card", // 有效
+            "root\t/storage/card", // 重复
+            "vol\t/storage/card\t10\t2", // 字段不足
+            "vol\t\t10\t2\ttrue", // 空路径
+            "vol\t/storage/card\t-1\t2\ttrue", // 负大小
+            "vol\t/storage/card\t10\t-1\ttrue", // 负文件数
+            "vol\t/storage/card\t10\t2\tmaybe", // 非布尔
+            "vol\t/storage/emulated/0\t5\t1\tfalse", // 有效
+        ).joinToString("\n")
+        val decoded = ScanCacheCodec.decode(raw)!!
+        assertEquals(listOf("/storage/emulated/0", "/storage/card"), decoded.rootPaths)
+        assertEquals(
+            listOf(StorageVolumeSummary("/storage/emulated/0", 5L, 1, removable = false)),
+            decoded.volumes,
+        )
+        assertEquals("/storage/card", decoded.rootFor("/storage/card/DCIM/a.jpg"))
+        assertEquals("/storage/emulated/0", decoded.rootFor("/elsewhere/a.jpg"))
+    }
+
+    @Test
+    fun decodeLegacyCacheWithoutRootLinesDefaultsToSinglePrimaryRoot() {
+        val raw = listOf(
+            "v1",
+            "meta\t/storage/emulated/0\t10\t1\tfalse\t100\t0",
+            "large\t/storage/emulated/0/a.bin\ta.bin\t5\t1\tOTHER",
+        ).joinToString("\n")
+        val decoded = ScanCacheCodec.decode(raw)!!
+        assertEquals("/storage/emulated/0", decoded.rootPath)
+        assertEquals(listOf("/storage/emulated/0"), decoded.rootPaths)
+        assertTrue(decoded.volumes.isEmpty())
+        assertEquals("/storage/emulated/0", decoded.rootFor("/storage/emulated/0/a.bin"))
+        assertEquals("/storage/emulated/0", decoded.rootFor("/storage/9C33-6BBD/a.bin"))
+    }
+
+    @Test
+    fun decodePrependsMetaRootWhenRootLinesOmitIt() {
+        val raw = listOf(
+            "v1",
+            "meta\t/storage/emulated/0\t10\t1\tfalse\t100\t0",
+            "root\t/storage/card",
+            "root\t/storage/card",
+            "root\t/storage/emulated/0",
+        ).joinToString("\n")
+        val decoded = ScanCacheCodec.decode(raw)!!
+        assertEquals(listOf("/storage/emulated/0", "/storage/card"), decoded.rootPaths)
     }
 
     @Test

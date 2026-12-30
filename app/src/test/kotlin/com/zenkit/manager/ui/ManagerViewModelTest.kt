@@ -24,6 +24,7 @@ import com.zenkit.manager.domain.model.CleanupHistoryStore
 import com.zenkit.manager.domain.model.CleanupItem
 import com.zenkit.manager.domain.model.CleanupItemKind
 import com.zenkit.manager.domain.model.CleanupKind
+import com.zenkit.manager.domain.model.CleanupPlanner
 import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.DeviceOverview
 import com.zenkit.manager.domain.model.DeviceStorageStatus
@@ -39,6 +40,7 @@ import com.zenkit.manager.domain.model.ScanLimits
 import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageScanResult
+import com.zenkit.manager.domain.model.StorageVolumeSummary
 import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.domain.model.TrashActionResult
 import com.zenkit.manager.domain.model.TrashEntry
@@ -159,25 +161,45 @@ class ManagerViewModelTest {
         var emptyResult = CleanResult(removedItems = 1, freedBytes = 0L)
         var cacheItemResults: List<CleanItemResult> = emptyList()
         var failure: Throwable? = null
+        var failRootFor: String? = null
+        var rootFailure: Throwable? = null
         val deleted = mutableListOf<String>()
+        val deletedRoots = mutableListOf<String>()
         var cacheCalls = 0
         var emptyCalls = 0
+        val cacheRoots = mutableListOf<String>()
+        val cacheBatches = mutableListOf<List<String>>()
+        val emptyRoots = mutableListOf<String>()
+        val emptyBatches = mutableListOf<List<String>>()
         var cacheGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
         var emptyGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
-        override suspend fun deleteFile(rootPath: String, path: String): CleanResult {
+
+        private fun failIfNeeded(rootPath: String) {
             failure?.let { throw it }
+            if (rootPath == failRootFor) rootFailure?.let { throw it }
+        }
+
+        override suspend fun deleteFile(rootPath: String, path: String): CleanResult {
+            deletedRoots += rootPath
+            failIfNeeded(rootPath)
             deleted += path
             return deleteResult
         }
+
         override suspend fun cleanCache(rootPath: String, suggestions: List<CacheSuggestion>): CleanResult {
-            failure?.let { throw it }
             cacheCalls += 1
+            cacheRoots += rootPath
+            cacheBatches += suggestions.map { it.path }
+            failIfNeeded(rootPath)
             cacheGate?.await()
             return cacheResult.copy(itemResults = cacheItemResults)
         }
+
         override suspend fun cleanEmptyDirs(rootPath: String, dirs: List<EmptyDirSuggestion>): CleanResult {
-            failure?.let { throw it }
             emptyCalls += 1
+            emptyRoots += rootPath
+            emptyBatches += dirs.map { it.path }
+            failIfNeeded(rootPath)
             emptyGate?.await()
             return emptyResult
         }
@@ -201,6 +223,7 @@ class ManagerViewModelTest {
     private class FakeRecycleBin(initial: List<TrashEntry> = emptyList()) : RecycleBin {
         val entriesList = initial.toMutableList()
         val moved = mutableListOf<CleanupItem>()
+        val movedRoots = mutableListOf<String>()
         var entriesCalls = 0
         var moveFailure: TrashFailureReason? = null
         var moveThrow: Throwable? = null
@@ -217,6 +240,7 @@ class ManagerViewModelTest {
 
         override suspend fun moveToTrash(rootPath: String, item: CleanupItem): TrashMoveResult {
             moved += item
+            movedRoots += rootPath
             moveThrow?.let { throw it }
             moveFailure?.let { return TrashMoveResult(failureReason = it) }
             val entry = TrashEntry(
@@ -322,6 +346,29 @@ class ManagerViewModelTest {
         truncated = false,
         scannedAtMillis = 1_700_000_000_000L,
         files = listOf(sampleFile),
+    )
+
+    private val cardRoot = "/storage/9C33-6BBD"
+
+    private fun cardFileRecord(
+        relative: String,
+        name: String,
+        sizeBytes: Long = 10L * 1024 * 1024,
+        category: StorageCategory = StorageCategory.IMAGES,
+    ) = FileRecord(
+        path = "$cardRoot/$relative",
+        name = name,
+        sizeBytes = sizeBytes,
+        lastModified = 1_700_000_000_000L,
+        category = category,
+    )
+
+    private fun multiVolumeScan() = sampleScan.copy(
+        rootPaths = listOf(sampleScan.rootPath, cardRoot),
+        volumes = listOf(
+            StorageVolumeSummary(sampleScan.rootPath, 80L * 1024 * 1024, 2, removable = false),
+            StorageVolumeSummary(cardRoot, 20L * 1024 * 1024, 1, removable = true),
+        ),
     )
 
     private class Fixture(
@@ -607,6 +654,98 @@ class ManagerViewModelTest {
         assertEquals(before + 1, f.scanner.calls)
         assertTrue(state.cleanupHistory.isEmpty())
         assertEquals(0, f.history.saveCount)
+    }
+
+    @Test
+    fun deleteFileOnRemovableVolumeUsesOwningRoot() {
+        val cardFile = cardFileRecord("DCIM/card.jpg", "card.jpg")
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = multiVolumeScan().copy(
+            largeFiles = listOf(sampleFile, cardFile),
+            files = listOf(sampleFile, cardFile),
+        )
+        f.viewModel.startScan()
+        f.viewModel.openRoute(ManagerRoute.FileDetail(cardFile))
+
+        f.viewModel.deleteFile(cardFile)
+
+        val state = f.viewModel.state.value
+        assertEquals(listOf(cardFile.path), f.cleaner.deleted)
+        assertEquals(listOf(cardRoot), f.cleaner.deletedRoots)
+        assertNull(state.route)
+        assertTrue(state.message!!.text.startsWith("已删除 card.jpg"))
+    }
+
+    @Test
+    fun cleanCacheGroupsSuggestionsByOwningRootAndMergesResults() {
+        val primaryCache = CacheSuggestion("/storage/emulated/0/Download/cache", "cache", 4096L, 2)
+        val cardCache = CacheSuggestion("$cardRoot/Android/cache", "cache", 1024L, 1)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = multiVolumeScan().copy(cacheDirs = listOf(primaryCache, cardCache))
+        f.viewModel.startScan()
+        val before = f.scanner.calls
+
+        f.viewModel.cleanCache()
+
+        val state = f.viewModel.state.value
+        assertEquals(2, f.cleaner.cacheCalls)
+        assertEquals(listOf("/storage/emulated/0", cardRoot), f.cleaner.cacheRoots)
+        assertEquals(
+            listOf(listOf(primaryCache.path), listOf(cardCache.path)),
+            f.cleaner.cacheBatches,
+        )
+        val message = assertNotNull(state.message)
+        assertEquals(R.string.msg_cache_cleaned, message.resourceId)
+        // FakeCleaner 每批返回 2 项 / 2048 字节，两卷合并为 4 项 / 4096 字节。
+        assertEquals(listOf<Any>(4, Formatters.formatBytes(4096L)), message.args)
+        assertFalse(state.cleaning)
+        assertEquals(before + 1, f.scanner.calls)
+    }
+
+    @Test
+    fun cleanCacheContinuesOtherRootsWhenOneRootThrows() {
+        val primaryCache = CacheSuggestion("/storage/emulated/0/Download/cache", "cache", 4096L, 2)
+        val cardCache = CacheSuggestion("$cardRoot/Android/cache", "cache", 1024L, 1)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = multiVolumeScan().copy(cacheDirs = listOf(primaryCache, cardCache))
+        f.viewModel.startScan()
+        f.cleaner.failRootFor = cardRoot
+        f.cleaner.rootFailure = IllegalStateException("外置存储卡已移除")
+
+        f.viewModel.cleanCache()
+
+        val state = f.viewModel.state.value
+        assertEquals(listOf("/storage/emulated/0", cardRoot), f.cleaner.cacheRoots)
+        val message = assertNotNull(state.message)
+        assertEquals(R.string.msg_cache_cleaned_with_failures, message.resourceId)
+        assertEquals(listOf<Any>(2, Formatters.formatBytes(2048L), 1), message.args)
+        assertFalse(state.cleaning)
+        assertEquals(CleanupKind.CACHE, state.cleanupHistory.first().kind)
+        assertEquals(2, state.cleanupHistory.first().removedItems)
+    }
+
+    @Test
+    fun cleanEmptyDirsGroupsByOwningRootAndMergesCounts() {
+        val primaryEmpty = EmptyDirSuggestion("/storage/emulated/0/Download/empty", "empty")
+        val cardEmpty = EmptyDirSuggestion("$cardRoot/Music/empty", "empty")
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = multiVolumeScan().copy(emptyDirs = listOf(primaryEmpty, cardEmpty))
+        f.viewModel.startScan()
+        val before = f.scanner.calls
+
+        f.viewModel.cleanEmptyDirs()
+
+        val state = f.viewModel.state.value
+        assertEquals(2, f.cleaner.emptyCalls)
+        assertEquals(listOf("/storage/emulated/0", cardRoot), f.cleaner.emptyRoots)
+        assertEquals(
+            listOf(listOf(primaryEmpty.path), listOf(cardEmpty.path)),
+            f.cleaner.emptyBatches,
+        )
+        val message = assertNotNull(state.message)
+        assertEquals(R.string.msg_empty_dirs_removed, message.resourceId)
+        assertEquals(listOf<Any>(2), message.args)
+        assertEquals(before + 1, f.scanner.calls)
     }
 
     @Test
@@ -1673,6 +1812,72 @@ class ManagerViewModelTest {
     }
 
     @Test
+    fun selectedCleanupGroupsCacheItemsByRootAndTrashesCardFilesWithOwningRoot() {
+        val primaryCache = CacheSuggestion("/storage/emulated/0/Download/cache", "cache", 4096L, 2)
+        val cardCache = CacheSuggestion("$cardRoot/Android/cache", "cache", 1024L, 1)
+        val cardFile = cardFileRecord("DCIM/big.jpg", "big.jpg", sizeBytes = 70L * 1024 * 1024)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = multiVolumeScan().copy(
+            cacheDirs = listOf(primaryCache, cardCache),
+            largeFiles = listOf(sampleFile, cardFile),
+            files = listOf(sampleFile, cardFile),
+            emptyDirs = emptyList(),
+        )
+        f.viewModel.startScan()
+        f.viewModel.selectAllCleanupItems()
+
+        f.viewModel.runSelectedCleanup()
+
+        val outcome = assertNotNull(f.viewModel.state.value.cleanupOutcome)
+        assertEquals(2, f.cleaner.cacheCalls)
+        assertEquals(listOf("/storage/emulated/0", cardRoot), f.cleaner.cacheRoots)
+        assertEquals(
+            listOf(listOf(primaryCache.path), listOf(cardCache.path)),
+            f.cleaner.cacheBatches,
+        )
+        assertEquals(listOf("/storage/emulated/0", cardRoot), f.bin.movedRoots)
+        assertEquals(listOf(sampleFile.path, cardFile.path), f.bin.moved.map { it.path })
+        assertEquals(4, outcome.totalCount)
+        assertEquals(2, outcome.removedCount)
+        assertEquals(2, outcome.trashedCount)
+        assertEquals(0, outcome.failedCount)
+        assertEquals(4096L, outcome.freedBytes)
+    }
+
+    @Test
+    fun selectedCleanupMarksFailedCardCacheItemsWhenCardRootThrows() {
+        val primaryCache = CacheSuggestion("/storage/emulated/0/Download/cache", "cache", 4096L, 2)
+        val cardCache = CacheSuggestion("$cardRoot/Android/cache", "cache", 1024L, 1)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = multiVolumeScan().copy(
+            cacheDirs = listOf(primaryCache, cardCache),
+            emptyDirs = emptyList(),
+            largeFiles = emptyList(),
+            files = emptyList(),
+        )
+        f.viewModel.startScan()
+        f.viewModel.selectAllCleanupItems()
+        f.cleaner.failRootFor = cardRoot
+        f.cleaner.rootFailure = IllegalStateException("外置存储卡已移除")
+
+        f.viewModel.runSelectedCleanup()
+
+        val state = f.viewModel.state.value
+        val outcome = assertNotNull(state.cleanupOutcome)
+        assertEquals(2, outcome.totalCount)
+        assertEquals(1, outcome.removedCount)
+        assertEquals(1, outcome.failedCount)
+        assertEquals(2048L, outcome.freedBytes)
+        val failedId = CleanupPlanner.itemId(CleanupItemKind.CACHE_DIR, cardCache.path)
+        val failed = outcome.itemResults.single { it.itemId == failedId }
+        assertEquals(CleanItemStatus.FAILED, failed.status)
+        assertEquals("外置存储卡已移除", failed.detail)
+        val message = assertNotNull(state.message)
+        assertEquals(R.string.msg_cleanup_selected_partial, message.resourceId)
+        assertEquals(listOf<Any>(1, Formatters.formatBytes(2048L), 1), message.args)
+    }
+
+    @Test
     fun selectedCleanupReportsPerItemFailuresAndKeepsOutcome() {
         val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
         f.viewModel.startScan()
@@ -1812,6 +2017,27 @@ class ManagerViewModelTest {
         assertEquals(R.string.msg_trash_moved, message.resourceId)
         assertEquals(listOf<Any>("big.zip"), message.args)
         assertTrue(f.cleaner.deleted.isEmpty())
+    }
+
+    @Test
+    fun moveFileToTrashOnRemovableVolumeUsesOwningRoot() {
+        val cardFile = cardFileRecord("DCIM/big.jpg", "big.jpg", sizeBytes = 70L * 1024 * 1024)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.scanner.result = multiVolumeScan().copy(
+            largeFiles = listOf(sampleFile, cardFile),
+            files = listOf(sampleFile, cardFile),
+        )
+        f.viewModel.startScan()
+        f.viewModel.openRoute(ManagerRoute.FileDetail(cardFile))
+
+        f.viewModel.moveFileToTrash(cardFile)
+
+        val state = f.viewModel.state.value
+        assertNull(state.route)
+        assertEquals(listOf(cardRoot), f.bin.movedRoots)
+        val entry = state.trashEntries.single()
+        assertEquals(cardRoot, entry.rootPath)
+        assertEquals(cardFile.path, entry.originalPath)
     }
 
     @Test
