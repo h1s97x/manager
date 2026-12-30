@@ -19,10 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,10 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.zenkit.manager.R
 import com.zenkit.manager.domain.Formatters
 import com.zenkit.manager.domain.StorageAccessMode
-import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
-import com.zenkit.manager.domain.model.CleanupKind
-import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageRules
@@ -44,7 +38,6 @@ import com.zenkit.manager.ui.ManagerRoute
 import com.zenkit.manager.ui.ManagerUiState
 import com.zenkit.manager.ui.ManagerViewModel
 import com.zenkit.manager.ui.categoryLabel
-import com.zenkit.manager.ui.components.ConfirmDialog
 import com.zenkit.manager.ui.components.EmptyState
 import com.zenkit.manager.ui.components.IconActionButton
 import com.zenkit.manager.ui.components.IconBadge
@@ -53,10 +46,8 @@ import com.zenkit.manager.ui.components.ManagerCard
 import com.zenkit.manager.ui.components.ManagerProgressBar
 import com.zenkit.manager.ui.components.ManagerTopBar
 import com.zenkit.manager.ui.components.PrimaryButton
-import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.components.SkeletonList
-import com.zenkit.manager.ui.components.StatusPill
 import com.zenkit.manager.ui.components.VerticalDivider
 import com.zenkit.manager.ui.localizedDate
 import com.zenkit.manager.ui.localizedDateTime
@@ -65,11 +56,9 @@ import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.theme.ManagerShapes
-import com.zenkit.manager.ui.theme.ManagerTone
 import com.zenkit.manager.ui.theme.categoryTone
 import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
-import com.zenkit.manager.ui.theme.warningTone
 
 @Composable
 fun StorageScreen(
@@ -153,17 +142,24 @@ fun StorageScreen(
                             viewModel.openRoute(ManagerRoute.FileDetail(record))
                         },
                     )
-                    CacheCleanupSection(
+                    CleanupSuggestionsSection(
+                        state = state,
+                        viewModel = viewModel,
                         result = result,
-                        busy = state.cleaning || state.scan.scanning,
-                        cleaning = state.cleaningKind == CleanupKind.CACHE,
-                        onClean = { viewModel.cleanCache() },
+                        modifier = Modifier.staggeredEntrance(3),
                     )
-                    EmptyDirsSection(
-                        result = result,
-                        busy = state.cleaning || state.scan.scanning,
-                        cleaning = state.cleaningKind == CleanupKind.EMPTY_DIRS,
-                        onClean = { viewModel.cleanEmptyDirs() },
+                    val outcome = state.cleanupOutcome
+                    if (outcome != null) {
+                        CleanupOutcomeCard(
+                            outcome = outcome,
+                            onDismiss = viewModel::dismissCleanupOutcome,
+                            modifier = Modifier.staggeredEntrance(3),
+                        )
+                    }
+                    RecycleBinSection(
+                        state = state,
+                        viewModel = viewModel,
+                        modifier = Modifier.staggeredEntrance(4),
                     )
                     InlineNotice(
                         text = stringResource(R.string.storage_cache_permission_notice),
@@ -581,209 +577,5 @@ private fun FileListRow(
             size = 16.dp,
             tint = palette.muted,
         )
-    }
-}
-
-@Composable
-private fun CacheCleanupSection(
-    result: StorageScanResult,
-    busy: Boolean,
-    cleaning: Boolean,
-    onClean: () -> Unit,
-) {
-    val palette = LocalManagerColors.current
-    var showConfirm by remember { mutableStateOf(false) }
-    val totalSize = result.cacheDirs.sumOf { it.sizeBytes }
-    Column(modifier = Modifier.staggeredEntrance(3)) {
-        SectionHeader(
-            title = stringResource(R.string.storage_cache_title),
-            subtitle = stringResource(R.string.storage_cache_subtitle, result.cacheDirs.size),
-        )
-        ManagerCard {
-            Column {
-                if (result.cacheDirs.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.storage_cache_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.muted,
-                    )
-                } else {
-                    result.cacheDirs.forEachIndexed { index, suggestion ->
-                        if (index > 0) VerticalDivider(inset = 2.dp)
-                        CacheRow(rootPath = result.rootPath, suggestion = suggestion)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    PrimaryButton(
-                        text = if (cleaning) {
-                            stringResource(R.string.storage_cleaning_cache)
-                        } else {
-                            stringResource(R.string.storage_clean_all_cache, Formatters.formatBytes(totalSize))
-                        },
-                        onClick = { showConfirm = true },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        glyph = ManagerGlyph.CLEAN,
-                    )
-                }
-            }
-        }
-    }
-    if (showConfirm) {
-        ConfirmDialog(
-            title = stringResource(R.string.storage_cache_confirm_title),
-            message = stringResource(R.string.storage_cache_confirm_message, result.cacheDirs.size, Formatters.formatBytes(totalSize)),
-            confirmText = stringResource(R.string.storage_cache_confirm_action),
-            onConfirm = {
-                showConfirm = false
-                onClean()
-            },
-            onDismiss = { showConfirm = false },
-            danger = false,
-            glyph = ManagerGlyph.CLEAN,
-        )
-    }
-}
-
-@Composable
-private fun CacheRow(rootPath: String, suggestion: CacheSuggestion) {
-    val palette = LocalManagerColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconBadge(
-            glyph = if (suggestion.isOwnAppCache) ManagerGlyph.CLEAN else ManagerGlyph.FOLDER,
-            tone = warningTone(palette),
-            size = 40.dp,
-            iconSize = 20.dp,
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = suggestion.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = palette.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = if (suggestion.isOwnAppCache) {
-                    stringResource(R.string.storage_own_cache, suggestion.fileCount)
-                } else {
-                    stringResource(R.string.storage_cache_dir, relativeDisplayPath(rootPath, suggestion.path), suggestion.fileCount)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = Formatters.formatBytes(suggestion.sizeBytes),
-            style = MaterialTheme.typography.labelLarge,
-            color = palette.text,
-        )
-    }
-}
-
-@Composable
-private fun EmptyDirsSection(
-    result: StorageScanResult,
-    busy: Boolean,
-    cleaning: Boolean,
-    onClean: () -> Unit,
-) {
-    val palette = LocalManagerColors.current
-    var showConfirm by remember { mutableStateOf(false) }
-    Column(modifier = Modifier.staggeredEntrance(4)) {
-        SectionHeader(
-            title = stringResource(R.string.storage_empty_dirs_title),
-            subtitle = stringResource(R.string.storage_empty_dirs_subtitle, result.emptyDirs.size),
-        )
-        ManagerCard {
-            Column {
-                if (result.emptyDirs.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.storage_empty_dirs_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.muted,
-                    )
-                } else {
-                    result.emptyDirs.forEachIndexed { index, suggestion ->
-                        if (index > 0) VerticalDivider(inset = 2.dp)
-                        EmptyDirRow(rootPath = result.rootPath, suggestion = suggestion)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    SecondaryButton(
-                        text = if (cleaning) {
-                            stringResource(R.string.storage_removing_empty_dirs)
-                        } else {
-                            stringResource(R.string.storage_remove_all_empty_dirs, result.emptyDirs.size)
-                        },
-                        onClick = { showConfirm = true },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth(),
-                        glyph = ManagerGlyph.TRASH,
-                        tint = palette.danger,
-                    )
-                }
-            }
-        }
-    }
-    if (showConfirm) {
-        ConfirmDialog(
-            title = stringResource(R.string.storage_empty_dirs_confirm_title),
-            message = stringResource(R.string.storage_empty_dirs_confirm_message, result.emptyDirs.size),
-            confirmText = stringResource(R.string.storage_empty_dirs_confirm_action),
-            onConfirm = {
-                showConfirm = false
-                onClean()
-            },
-            onDismiss = { showConfirm = false },
-            danger = true,
-            glyph = ManagerGlyph.FOLDER,
-        )
-    }
-}
-
-@Composable
-private fun EmptyDirRow(rootPath: String, suggestion: EmptyDirSuggestion) {
-    val palette = LocalManagerColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconBadge(
-            glyph = ManagerGlyph.FOLDER,
-            tone = ManagerTone(palette.accentSoft, palette.onAccentSoft),
-            size = 40.dp,
-            iconSize = 20.dp,
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = suggestion.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = palette.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = relativeDisplayPath(rootPath, suggestion.path),
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        StatusPill(text = stringResource(R.string.storage_empty_pill))
     }
 }

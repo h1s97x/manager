@@ -8,7 +8,10 @@ import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppSort
 import com.zenkit.manager.domain.model.BatteryState
+import com.zenkit.manager.domain.model.CleanItemStatus
+import com.zenkit.manager.domain.model.CleanupItemKind
 import com.zenkit.manager.domain.model.CleanupKind
+import com.zenkit.manager.domain.model.CleanupReason
 import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.ThemeMode
@@ -74,6 +77,39 @@ fun cleanupKindLabel(kind: CleanupKind): String = stringResource(
         CleanupKind.TRASH_MOVE -> R.string.cleanup_kind_trash_move
         CleanupKind.TRASH_PURGE -> R.string.cleanup_kind_trash_purge
         CleanupKind.MIXED -> R.string.cleanup_kind_mixed
+    },
+)
+
+/** 清理建议类别（分类查看用）。 */
+@Composable
+fun cleanupItemKindLabel(kind: CleanupItemKind): String = stringResource(
+    when (kind) {
+        CleanupItemKind.CACHE_DIR -> R.string.cleanup_item_kind_cache_dir
+        CleanupItemKind.EMPTY_DIR -> R.string.cleanup_item_kind_empty_dir
+        CleanupItemKind.FILE -> R.string.cleanup_item_kind_file
+    },
+)
+
+/** 「为什么判定可清」的本地化解释。 */
+@Composable
+fun cleanupReasonLabel(reason: CleanupReason): String = stringResource(
+    when (reason) {
+        CleanupReason.OWN_APP_CACHE -> R.string.cleanup_reason_own_app_cache
+        CleanupReason.CACHE_DIR_NAME -> R.string.cleanup_reason_cache_dir_name
+        CleanupReason.EMPTY_DIRECTORY -> R.string.cleanup_reason_empty_directory
+        CleanupReason.LARGE_FILE -> R.string.cleanup_reason_large_file
+        CleanupReason.USER_SELECTED -> R.string.cleanup_reason_user_selected
+    },
+)
+
+/** 单条建议的执行结果标签。 */
+@Composable
+fun cleanItemStatusLabel(status: CleanItemStatus): String = stringResource(
+    when (status) {
+        CleanItemStatus.REMOVED -> R.string.cleanup_status_removed
+        CleanItemStatus.MOVED_TO_TRASH -> R.string.cleanup_status_trashed
+        CleanItemStatus.SKIPPED -> R.string.cleanup_status_skipped
+        CleanItemStatus.FAILED -> R.string.cleanup_status_failed
     },
 )
 

@@ -49,6 +49,7 @@ import com.zenkit.manager.ui.components.IconBadge
 import com.zenkit.manager.ui.components.InlineNotice
 import com.zenkit.manager.ui.components.ManagerCard
 import com.zenkit.manager.ui.components.ManagerTopBar
+import com.zenkit.manager.ui.components.PrimaryButton
 import com.zenkit.manager.ui.components.SecondaryButton
 import com.zenkit.manager.ui.components.SectionHeader
 import com.zenkit.manager.ui.components.VerticalDivider
@@ -289,6 +290,7 @@ fun FileDetailScreen(
     val result = state.scan.result
     val tone = categoryTone(record.category, palette)
     var showConfirm by remember { mutableStateOf(false) }
+    var showMoveConfirm by remember { mutableStateOf(false) }
     val relative = result?.let { relativeDisplayPath(it.rootPath, record.path) } ?: record.path
     val directory = relative.substringBeforeLast('/', missingDelimiterValue = "/").ifEmpty { "/" }
     val extension = record.name.substringAfterLast('.', "").uppercase()
@@ -344,6 +346,26 @@ fun FileDetailScreen(
             }
 
             Column(modifier = Modifier.staggeredEntrance(3)) {
+                PrimaryButton(
+                    text = if (state.cleaningKind == CleanupKind.TRASH_MOVE) {
+                        stringResource(R.string.detail_moving)
+                    } else {
+                        stringResource(R.string.detail_move_to_trash)
+                    },
+                    onClick = { showMoveConfirm = true },
+                    enabled = result != null && !state.cleaning && !state.scan.scanning && !state.trashBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    glyph = ManagerGlyph.FOLDER,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.detail_move_to_trash_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
                 SecondaryButton(
                     text = stringResource(R.string.detail_delete_file),
                     onClick = { showConfirm = true },
@@ -362,6 +384,27 @@ fun FileDetailScreen(
                 )
             }
         }
+    }
+
+    if (showMoveConfirm) {
+        ConfirmDialog(
+            title = stringResource(R.string.detail_move_confirm_title),
+            message = stringResource(
+                R.string.detail_move_confirm_message,
+                record.name,
+                Formatters.formatBytes(record.sizeBytes),
+            ),
+            confirmText = stringResource(R.string.detail_move_confirm_action),
+            onConfirm = {
+                if (!state.cleaning && !state.scan.scanning && !state.trashBusy) {
+                    showMoveConfirm = false
+                    viewModel.moveFileToTrash(record)
+                }
+            },
+            onDismiss = { showMoveConfirm = false },
+            danger = false,
+            glyph = ManagerGlyph.FOLDER,
+        )
     }
 
     if (showConfirm) {
