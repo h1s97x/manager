@@ -65,6 +65,23 @@ class StorageRulesTest {
     }
 
     @Test
+    fun trashDirectoryIsProtectedFromScanAndCleanup() {
+        assertEquals(".zenkit-trash", StorageRules.TRASH_DIR_NAME)
+        assertTrue(StorageRules.isProtectedTopLevel(StorageRules.TRASH_DIR_NAME))
+        assertTrue(StorageRules.isProtectedTopLevel(StorageRules.TRASH_DIR_NAME.uppercase()))
+        assertEquals(
+            SkippedReason.PROTECTED,
+            StorageRules.scanSkipReason(root, "$root/${StorageRules.TRASH_DIR_NAME}"),
+        )
+        assertEquals(
+            SkippedReason.PROTECTED,
+            StorageRules.scanSkipReason(root, "$root/${StorageRules.TRASH_DIR_NAME}/1700000000000"),
+        )
+        // 只有根目录下的回收站受保护，普通目录里同名文件夹照常扫描。
+        assertNull(StorageRules.scanSkipReason(root, "$root/Download/${StorageRules.TRASH_DIR_NAME}"))
+    }
+
+    @Test
     fun summarizesAllCategoriesInEnumOrder() {
         val files = listOf(
             file("$root/a.jpg", 100),

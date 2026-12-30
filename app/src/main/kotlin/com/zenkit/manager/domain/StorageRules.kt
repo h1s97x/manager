@@ -31,7 +31,10 @@ object StorageRules {
     const val MAX_EMPTY_DIR_SUGGESTIONS: Int = ScanLimits.DEFAULT_MAX_EMPTY_DIR_SUGGESTIONS
     const val MAX_SCAN_DEPTH: Int = ScanLimits.DEFAULT_MAX_SCAN_DEPTH
 
-    private val PROTECTED_TOP_LEVEL = setOf("android", ".android_secure", "lost.dir")
+    /** 回收站目录名：位于共享存储根目录下，扫描与清理都会跳过它。 */
+    const val TRASH_DIR_NAME: String = ".zenkit-trash"
+
+    private val PROTECTED_TOP_LEVEL = setOf("android", ".android_secure", "lost.dir", TRASH_DIR_NAME)
 
     private val CACHE_DIR_NAMES = setOf(
         "cache", ".cache", "caches", ".caches",
