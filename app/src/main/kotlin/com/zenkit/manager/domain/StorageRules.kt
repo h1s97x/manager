@@ -104,6 +104,46 @@ object StorageRules {
     fun isInsideRoot(rootPath: String, path: String): Boolean = relativeTo(rootPath, path) != null
 
     /**
+     * 在多个存储卷根目录中找出 [path] 所属的卷：取匹配最长的一个（避免前缀相近的卷互相覆盖），
+     * 并列时取列表靠前者；不在任何卷内返回 null。
+     */
+    fun resolveRoot(rootPaths: List<String>, path: String): String? {
+        var best: String? = null
+        var bestLength = -1
+        for (root in rootPaths) {
+            if (relativeTo(root, path) == null) continue
+            val length = normalizePath(root).length
+            if (length > bestLength) {
+                best = root
+                bestLength = length
+            }
+        }
+        return best
+    }
+
+    /** 相对任意一个存储卷根目录的路径，规则同 [relativeTo]（取匹配最长的卷）。 */
+    fun relativeToAnyRoot(rootPaths: List<String>, path: String): String? {
+        val root = resolveRoot(rootPaths, path) ?: return null
+        return relativeTo(root, path)
+    }
+
+    /** 按所属存储卷分组，保持卷的出现顺序；不属于任何卷的项归入 [primaryRoot]。 */
+    fun <T> groupByOwnerRoot(
+        primaryRoot: String,
+        rootPaths: List<String>,
+        items: List<T>,
+        pathOf: (T) -> String,
+    ): List<Pair<String, List<T>>> {
+        val roots = rootPaths.ifEmpty { listOf(primaryRoot) }
+        val grouped = LinkedHashMap<String, MutableList<T>>()
+        for (item in items) {
+            val owner = resolveRoot(roots, pathOf(item)) ?: primaryRoot
+            grouped.getOrPut(owner) { ArrayList() }.add(item)
+        }
+        return grouped.map { (root, group) -> root to group.toList() }
+    }
+
+    /**
      * 判断扫描到的文件/目录是否需要跳过。
      * - 根目录之外、含 `..` 的路径、根下受保护目录（如 Android/）均跳过；
      * - 位于缓存目录名之下的内容归入缓存建议，不再重复计入普通文件。
@@ -162,8 +202,12 @@ object StorageRules {
     /**
      * 将同一目录下的同类文件归档，用于类别详情页展示。
      */
-    fun groupByDirectory(files: List<FileRecord>, rootPath: String): List<CategoryGroup> {
-        val root = normalizePath(rootPath)
+    fun groupByDirectory(files: List<FileRecord>, rootPath: String): List<CategoryGroup> =
+        groupByDirectory(files, listOf(rootPath))
+
+    /** 多卷版本：[rootPaths] 为本次扫描覆盖的全部卷根目录，第一个作为兜底根。 */
+    fun groupByDirectory(files: List<FileRecord>, rootPaths: List<String>): List<CategoryGroup> {
+        val root = rootPaths.firstOrNull()?.let(::normalizePath).orEmpty()
         val mapped = files.groupBy { file ->
             val normalized = normalizePath(file.path)
             val parent = normalized.substringBeforeLast('/', missingDelimiterValue = root)

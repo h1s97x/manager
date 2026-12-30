@@ -7,6 +7,7 @@ import com.zenkit.manager.domain.model.SkippedReason
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageRules
 import com.zenkit.manager.domain.model.StorageScanResult
+import com.zenkit.manager.domain.model.StorageVolumeSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -286,6 +287,102 @@ class StorageRulesTest {
             limit = 1,
         )
         assertEquals("$root/dir1/same.bin", topWithPathTie.single().path)
+    }
+
+    @Test
+    fun resolveRootMatchesLongestRootAndFallsBackToFirstOnTie() {
+        val card = "/storage/9C33-6BBD"
+        val roots = listOf(root, card)
+        assertEquals(root, StorageRules.resolveRoot(roots, "$root/DCIM/a.jpg"))
+        assertEquals(card, StorageRules.resolveRoot(roots, "$card/DCIM/a.jpg"))
+        assertEquals(card, StorageRules.resolveRoot(roots, card))
+        assertNull(StorageRules.resolveRoot(roots, "/data/local/tmp/a.txt"))
+        assertNull(StorageRules.resolveRoot(emptyList(), "$root/a.jpg"))
+
+        // 前缀相近的两个卷：取匹配更长的一个。
+        val nested = listOf("/storage", "/storage/emulated/0")
+        assertEquals("/storage/emulated/0", StorageRules.resolveRoot(nested, "$root/a.jpg"))
+        assertEquals("/storage", StorageRules.resolveRoot(nested, "/storage/other/a.jpg"))
+        // 并列（同一路径重复出现）时取靠前的。
+        assertEquals("$root/", StorageRules.resolveRoot(listOf("$root/", root), "$root/a.jpg"))
+    }
+
+    @Test
+    fun relativeToAnyRootAndGroupByOwnerRootHandleMultipleVolumes() {
+        val card = "/storage/9C33-6BBD"
+        val roots = listOf(root, card)
+        assertEquals("DCIM/a.jpg", StorageRules.relativeToAnyRoot(roots, "$card/DCIM/a.jpg"))
+        assertEquals("", StorageRules.relativeToAnyRoot(roots, card))
+        assertNull(StorageRules.relativeToAnyRoot(roots, "/data/local/a.jpg"))
+
+        val files = listOf("$root/a.jpg", "$card/b.jpg", "$card/DCIM/c.jpg", "/data/local/d.jpg")
+        val grouped = StorageRules.groupByOwnerRoot(root, roots, files) { it }
+        assertEquals(2, grouped.size)
+        assertEquals(root, grouped[0].first)
+        assertEquals(listOf("$root/a.jpg", "/data/local/d.jpg"), grouped[0].second)
+        assertEquals(card, grouped[1].first)
+        assertEquals(listOf("$card/b.jpg", "$card/DCIM/c.jpg"), grouped[1].second)
+
+        // 卷列表为空时全部归入主卷。
+        val fallback = StorageRules.groupByOwnerRoot(root, emptyList(), files) { it }
+        assertEquals(1, fallback.size)
+        assertEquals(root, fallback[0].first)
+        assertEquals(files, fallback[0].second)
+        assertTrue(StorageRules.groupByOwnerRoot(root, roots, emptyList<String>()) { it }.isEmpty())
+    }
+
+    @Test
+    fun groupByDirectorySupportsMultipleRoots() {
+        val card = "/storage/9C33-6BBD"
+        val files = listOf(
+            file("$root/DCIM/a.jpg", 100),
+            file("$card/DCIM/b.jpg", 300),
+            file("$card/root.jpg", 50),
+        )
+        val groups = StorageRules.groupByDirectory(files, listOf(root, card))
+        assertEquals(
+            listOf("$card/DCIM", "$root/DCIM", card),
+            groups.map { it.directory.path },
+        )
+        assertEquals(listOf("b.jpg"), groups[0].files.map { it.name })
+        assertEquals(listOf("a.jpg"), groups[1].files.map { it.name })
+        assertEquals(listOf("root.jpg"), groups[2].files.map { it.name })
+        assertEquals(groups, StorageRules.groupByDirectory(files, listOf(root, card)))
+    }
+
+    @Test
+    fun scanResultResolvesOwningRootAndDefaultsToSinglePrimaryRoot() {
+        val card = "/storage/9C33-6BBD"
+        val single = StorageScanResult(
+            rootPath = root,
+            totalBytes = 0L,
+            totalFiles = 0,
+            categories = emptyList(),
+            largeFiles = emptyList(),
+            emptyDirs = emptyList(),
+            cacheDirs = emptyList(),
+            truncated = false,
+            scannedAtMillis = 1L,
+        )
+        assertEquals(listOf(root), single.effectiveRoots)
+        assertEquals(root, single.rootFor("$card/a.jpg"))
+        assertEquals(root, single.rootFor("$root/a.jpg"))
+
+        val multi = single.copy(
+            rootPaths = listOf(root, card),
+            volumes = listOf(
+                StorageVolumeSummary(root, 100L, 1, removable = false),
+                StorageVolumeSummary(card, 200L, 2, removable = true),
+            ),
+        )
+        assertEquals(listOf(root, card), multi.effectiveRoots)
+        assertEquals(root, multi.rootFor("$root/a.jpg"))
+        assertEquals(card, multi.rootFor("$card/DCIM/b.jpg"))
+        assertEquals(root, multi.rootFor("/data/local/tmp/a.txt"))
+        assertEquals(listOf(root), multi.copy(rootPaths = emptyList()).effectiveRoots)
+        assertEquals(card, multi.volumes[1].rootPath)
+        assertTrue(multi.volumes[1].removable)
+        assertFalse(multi.volumes[0].removable)
     }
 
     @Test

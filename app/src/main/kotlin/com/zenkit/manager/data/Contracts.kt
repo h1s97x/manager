@@ -7,11 +7,17 @@ import com.zenkit.manager.domain.model.CleanResult
 import com.zenkit.manager.domain.model.DeviceOverview
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.ScanLimits
+import com.zenkit.manager.domain.model.StorageRoot
 import com.zenkit.manager.domain.model.StorageScanResult
 
 /** 数据层对外契约，便于 ViewModel 单测注入内存实现。 */
 interface StorageScanner {
     suspend fun scan(limits: ScanLimits = ScanLimits.ENHANCED): StorageScanResult
+}
+
+/** 共享存储卷根目录提供者：主卷在前，可移动卷（如 SD 卡）在后。 */
+interface StorageRootsProvider {
+    fun volumeRoots(): List<StorageRoot>
 }
 
 interface StorageCleaner {
