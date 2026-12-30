@@ -278,6 +278,10 @@
     <string name="storage_counted_summary">合計 %1$s ファイル · Android などの保護フォルダを含まず</string>
     <string name="storage_unreadable_dirs">他に %1$s 個のフォルダを読み取れませんでした。システム権限の制限が原因の可能性があります。</string>
     <string name="storage_truncated_notice">ファイル数が上限を超えたか、フォルダの階層が深すぎるため、結果はスキャン済みの部分のみに切り詰められました。</string>
+    <string name="storage_volumes_title">ストレージボリューム</string>
+    <string name="storage_volumes_subtitle">%1$s 個のボリュームをまとめて集計</string>
+    <string name="storage_volume_internal">内部ストレージ</string>
+    <string name="storage_volume_removable">外部ストレージ（SD カード）</string>
     <string name="storage_categories_title">カテゴリ別使用量</string>
     <string name="storage_categories_subtitle">カテゴリをタップしてファイル一覧を表示</string>
     <string name="storage_category_summary">%1$s ファイル · %2$s%%</string>

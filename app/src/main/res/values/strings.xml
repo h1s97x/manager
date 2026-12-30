@@ -278,6 +278,10 @@
     <string name="storage_counted_summary">共 %1$s 个文件 · 不含 Android 等受保护目录</string>
     <string name="storage_unreadable_dirs">另有 %1$s 个目录无法读取，可能受系统权限限制。</string>
     <string name="storage_truncated_notice">文件数量超过上限或目录层级过深，本次结果已截断，仅展示已扫描到的部分。</string>
+    <string name="storage_volumes_title">存储卷</string>
+    <string name="storage_volumes_subtitle">已合并统计 %1$s 个存储卷</string>
+    <string name="storage_volume_internal">内部存储</string>
+    <string name="storage_volume_removable">外置存储卡</string>
     <string name="storage_categories_title">分类占用</string>
     <string name="storage_categories_subtitle">点击类别查看该类文件列表</string>
     <string name="storage_category_summary">%1$s 个文件 · %2$s%%</string>

@@ -123,19 +123,29 @@ fun CategoryDetailScreen(
                         message = stringResource(R.string.detail_empty_category_message, categoryLabel(category)),
                     )
                 } else {
-                    val groups = remember(files, result.rootPath) {
-                        StorageRules.groupByDirectory(files, result.rootPath)
+                    val roots = result.effectiveRoots
+                    val labels = rememberVolumeLabels(result)
+                    val groups = remember(files, result.rootPaths) {
+                        StorageRules.groupByDirectory(files, result.effectiveRoots)
                     }
                     groups.forEachIndexed { index, group ->
                         Column(modifier = Modifier.staggeredEntrance(index + 1)) {
-                            val relativeDir = relativeDisplayPath(result.rootPath, group.directory.path)
+                            val ownerRoot = result.rootFor(group.directory.path)
+                            val relativeDir = relativeDisplayPath(ownerRoot, group.directory.path)
                             val isRootGroup = relativeDir == "/"
+                            val volumeTitle = volumePathPrefix(roots, labels, result.rootPath, group.directory.path)
                             SectionHeader(
-                                title = if (isRootGroup) stringResource(R.string.common_root_dir) else group.directory.name,
-                                subtitle = if (isRootGroup) {
-                                    stringResource(R.string.detail_root_group_subtitle, group.files.size)
-                                } else {
-                                    stringResource(R.string.detail_group_subtitle, relativeDir, group.files.size)
+                                title = when {
+                                    volumeTitle != null -> volumeTitle
+                                    isRootGroup -> stringResource(R.string.common_root_dir)
+                                    else -> group.directory.name
+                                },
+                                subtitle = when {
+                                    isRootGroup && volumeTitle != null -> {
+                                        stringResource(R.string.detail_group_subtitle, volumeTitle, group.files.size)
+                                    }
+                                    isRootGroup -> stringResource(R.string.detail_root_group_subtitle, group.files.size)
+                                    else -> stringResource(R.string.detail_group_subtitle, relativeDir, group.files.size)
                                 },
                             )
                             ManagerCard {
@@ -144,7 +154,7 @@ fun CategoryDetailScreen(
                                         if (fileIndex > 0) VerticalDivider(inset = 2.dp)
                                         CompactFileRow(
                                             record = record,
-                                            rootPath = result.rootPath,
+                                            directoryText = volumeTitle ?: relativeDir,
                                             tone = tone,
                                             onClick = { viewModel.openRoute(ManagerRoute.FileDetail(record)) },
                                         )
@@ -221,7 +231,7 @@ private fun CategoryHero(
 @Composable
 private fun CompactFileRow(
     record: FileRecord,
-    rootPath: String,
+    directoryText: String,
     tone: ManagerTone,
     onClick: () -> Unit,
 ) {
@@ -258,7 +268,7 @@ private fun CompactFileRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "${localizedDate(record.lastModified)} · ${relativeDisplayPath(rootPath, record.path).substringBeforeLast('/', "/").ifEmpty { "/" }}",
+                text = "${localizedDate(record.lastModified)} · $directoryText",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
                 maxLines = 1,
@@ -291,8 +301,12 @@ fun FileDetailScreen(
     val tone = categoryTone(record.category, palette)
     var showConfirm by remember { mutableStateOf(false) }
     var showMoveConfirm by remember { mutableStateOf(false) }
-    val relative = result?.let { relativeDisplayPath(it.rootPath, record.path) } ?: record.path
-    val directory = relative.substringBeforeLast('/', missingDelimiterValue = "/").ifEmpty { "/" }
+    val volumeLabels = rememberVolumeLabels(result)
+    val displayPath = result?.let { scan ->
+        volumePathPrefix(scan.effectiveRoots, volumeLabels, scan.rootPath, record.path)
+            ?: relativeDisplayPath(scan.rootPath, record.path)
+    } ?: record.path
+    val directory = displayPath.substringBeforeLast('/', missingDelimiterValue = "/").ifEmpty { "/" }
     val extension = record.name.substringAfterLast('.', "").uppercase()
     val typeText = if (extension.isNotEmpty() && extension.length <= 8) {
         "${categoryLabel(record.category)} · $extension"

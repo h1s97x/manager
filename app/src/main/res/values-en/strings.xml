@@ -278,6 +278,10 @@
     <string name="storage_counted_summary">%1$s files · excludes protected folders such as Android</string>
     <string name="storage_unreadable_dirs">Another %1$s folders could not be read, possibly due to system permission limits.</string>
     <string name="storage_truncated_notice">File count exceeded the limit or folders are nested too deeply; results are truncated to what was scanned.</string>
+    <string name="storage_volumes_title">Storage volumes</string>
+    <string name="storage_volumes_subtitle">Combined stats across %1$s volumes</string>
+    <string name="storage_volume_internal">Internal storage</string>
+    <string name="storage_volume_removable">SD card</string>
     <string name="storage_categories_title">Categories</string>
     <string name="storage_categories_subtitle">Tap a category to view its files</string>
     <string name="storage_category_summary">%1$s files · %2$s%%</string>

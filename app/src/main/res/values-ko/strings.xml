@@ -278,6 +278,10 @@
     <string name="storage_counted_summary">총 %1$s개 파일 · Android 등 보호된 폴더 제외</string>
     <string name="storage_unreadable_dirs">추가로 %1$s개 폴더를 읽지 못했습니다. 시스템 권한 제한 때문일 수 있습니다.</string>
     <string name="storage_truncated_notice">파일 수가 한도를 초과했거나 폴더 깊이가 너무 깊어 결과가 잘렸으며 스캔된 부분만 표시됩니다.</string>
+    <string name="storage_volumes_title">저장 볼륨</string>
+    <string name="storage_volumes_subtitle">저장 볼륨 %1$s개 통합 집계</string>
+    <string name="storage_volume_internal">내부 저장소</string>
+    <string name="storage_volume_removable">외부 SD 카드</string>
     <string name="storage_categories_title">카테고리별 사용량</string>
     <string name="storage_categories_subtitle">카테고리를 탭하면 해당 파일 목록을 볼 수 있습니다</string>
     <string name="storage_category_summary">%1$s개 파일 · %2$s%%</string>

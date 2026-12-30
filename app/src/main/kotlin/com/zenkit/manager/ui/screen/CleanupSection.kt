@@ -78,6 +78,7 @@ fun CleanupSuggestionsSection(
 ) {
     val palette = LocalManagerColors.current
     val items = state.cleanupItems
+    val volumeLabels = rememberVolumeLabels(result)
     var kindTab by remember { mutableStateOf<CleanupItemKind?>(null) }
     var showConfirm by remember { mutableStateOf(false) }
     val visible = remember(items, kindTab) {
@@ -154,7 +155,12 @@ fun CleanupSuggestionsSection(
                         if (index > 0) VerticalDivider(inset = 2.dp)
                         CleanupItemRow(
                             item = item,
-                            rootPath = result.rootPath,
+                            displayPath = volumePathPrefix(
+                                result.effectiveRoots,
+                                volumeLabels,
+                                result.rootPath,
+                                item.path,
+                            ) ?: relativeDisplayPath(result.rootPath, item.path),
                             checked = item.id in selectedIds,
                             onToggle = { viewModel.toggleCleanupSelection(item.id) },
                         )
@@ -246,7 +252,7 @@ fun CleanupSuggestionsSection(
 @Composable
 private fun CleanupItemRow(
     item: CleanupItem,
-    rootPath: String,
+    displayPath: String,
     checked: Boolean,
     onToggle: () -> Unit,
 ) {
@@ -283,7 +289,7 @@ private fun CleanupItemRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = stringResource(R.string.cleanup_item_location, relativeDisplayPath(rootPath, item.path)),
+                text = stringResource(R.string.cleanup_item_location, displayPath),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.muted,
                 maxLines = 1,
@@ -450,6 +456,8 @@ fun RecycleBinSection(
 ) {
     val palette = LocalManagerColors.current
     val entries = state.trashEntries
+    val scanResult = state.scan.result
+    val volumeLabels = rememberVolumeLabels(scanResult)
     var purgeTarget by remember { mutableStateOf<TrashEntry?>(null) }
     var showEmptyConfirm by remember { mutableStateOf(false) }
     val busy = state.trashBusy || state.cleaning
@@ -475,8 +483,12 @@ fun RecycleBinSection(
                 Column {
                     entries.forEachIndexed { index, entry ->
                         if (index > 0) VerticalDivider(inset = 2.dp)
+                        val originalPathText = scanResult?.let { scan ->
+                            volumePathPrefix(scan.effectiveRoots, volumeLabels, entry.rootPath, entry.originalPath)
+                        } ?: relativeDisplayPath(entry.rootPath, entry.originalPath)
                         TrashEntryRow(
                             entry = entry,
+                            originalPathText = originalPathText,
                             busy = busy,
                             onRestore = { viewModel.restoreTrashEntry(entry) },
                             onPurge = { purgeTarget = entry },
@@ -538,6 +550,7 @@ fun RecycleBinSection(
 @Composable
 private fun TrashEntryRow(
     entry: TrashEntry,
+    originalPathText: String,
     busy: Boolean,
     onRestore: () -> Unit,
     onPurge: () -> Unit,
@@ -577,7 +590,7 @@ private fun TrashEntryRow(
                 Text(
                     text = stringResource(
                         R.string.trash_entry_location,
-                        relativeDisplayPath(entry.rootPath, entry.originalPath),
+                        originalPathText,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.muted,

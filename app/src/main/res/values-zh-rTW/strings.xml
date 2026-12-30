@@ -278,6 +278,10 @@
     <string name="storage_counted_summary">共 %1$s 個檔案 · 不含 Android 等受保護目錄</string>
     <string name="storage_unreadable_dirs">另有 %1$s 個目錄無法讀取，可能受系統權限限制。</string>
     <string name="storage_truncated_notice">檔案數量超過上限或目錄層級過深，本次結果已截斷，僅顯示已掃描到的部分。</string>
+    <string name="storage_volumes_title">儲存磁碟區</string>
+    <string name="storage_volumes_subtitle">已合併統計 %1$s 個儲存磁碟區</string>
+    <string name="storage_volume_internal">內部儲存空間</string>
+    <string name="storage_volume_removable">外接記憶卡</string>
     <string name="storage_categories_title">分類佔用</string>
     <string name="storage_categories_subtitle">點擊類別查看該類檔案清單</string>
     <string name="storage_category_summary">%1$s 個檔案 · %2$s%%</string>

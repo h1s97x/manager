@@ -56,6 +56,7 @@ import com.zenkit.manager.ui.theme.LocalManagerColors
 import com.zenkit.manager.ui.theme.ManagerGlyph
 import com.zenkit.manager.ui.theme.ManagerIcon
 import com.zenkit.manager.ui.theme.ManagerShapes
+import com.zenkit.manager.ui.theme.ManagerTone
 import com.zenkit.manager.ui.theme.categoryTone
 import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
@@ -130,6 +131,9 @@ fun StorageScreen(
                         )
                     }
                     ScanSummaryCard(result = result, scanning = scanState.scanning)
+                    if (result.volumes.size > 1) {
+                        VolumeSummarySection(result = result)
+                    }
                     CategoryBreakdownSection(
                         result = result,
                         onOpenCategory = { category ->
@@ -309,6 +313,72 @@ private fun ScanSummaryCard(result: StorageScanResult, scanning: Boolean) {
     }
 }
 
+/** 多卷场景的存储卷摘要：每个卷的名称、根路径、占用与文件数。 */
+@Composable
+private fun VolumeSummarySection(result: StorageScanResult) {
+    val palette = LocalManagerColors.current
+    val labels = rememberVolumeLabels(result)
+    val tone = ManagerTone(palette.accentSoft, palette.onAccentSoft)
+    Column(modifier = Modifier.staggeredEntrance(1)) {
+        SectionHeader(
+            title = stringResource(R.string.storage_volumes_title),
+            subtitle = stringResource(R.string.storage_volumes_subtitle, result.volumes.size),
+        )
+        ManagerCard {
+            Column {
+                result.volumes.forEachIndexed { index, volume ->
+                    if (index > 0) VerticalDivider(inset = 2.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconBadge(
+                            glyph = ManagerGlyph.STORAGE,
+                            tone = tone,
+                            size = 38.dp,
+                            iconSize = 19.dp,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = labels[volume.rootPath] ?: volume.rootPath,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = palette.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = volume.rootPath,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = Formatters.formatBytes(volume.totalBytes),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.text,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.cleanup_item_files, volume.totalFiles),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.muted,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun CategoryBreakdownSection(
     result: StorageScanResult,
@@ -431,8 +501,10 @@ private fun LargeFilesSection(
     onOpenFile: (FileRecord) -> Unit,
 ) {
     val palette = LocalManagerColors.current
-    val groups = remember(result.largeFiles, result.rootPath) {
-        StorageRules.groupByDirectory(result.largeFiles, result.rootPath)
+    val roots = result.effectiveRoots
+    val labels = rememberVolumeLabels(result)
+    val groups = remember(result.largeFiles, result.rootPaths) {
+        StorageRules.groupByDirectory(result.largeFiles, result.effectiveRoots)
     }
     Column(modifier = Modifier.staggeredEntrance(2)) {
         SectionHeader(
@@ -463,8 +535,10 @@ private fun LargeFilesSection(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 groups.forEach { group ->
-                    val relativeDir = relativeDisplayPath(result.rootPath, group.directory.path)
+                    val ownerRoot = result.rootFor(group.directory.path)
+                    val relativeDir = relativeDisplayPath(ownerRoot, group.directory.path)
                     val isRoot = relativeDir == "/"
+                    val volumeTitle = volumePathPrefix(roots, labels, result.rootPath, group.directory.path)
                     Column {
                         Row(
                             modifier = Modifier
@@ -479,7 +553,7 @@ private fun LargeFilesSection(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = if (isRoot) stringResource(R.string.storage_root_dir) else relativeDir,
+                                text = volumeTitle ?: if (isRoot) stringResource(R.string.storage_root_dir) else relativeDir,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = palette.muted,
                                 maxLines = 1,
