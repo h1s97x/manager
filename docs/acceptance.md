@@ -1,6 +1,6 @@
 # 真机 / 模拟器验收步骤
 
-适用版本：0.0.1（versionCode 1，包名 `com.zenkit.manager`）。以下步骤用于人工验收纯代码改动，不依赖自动化测试；构建产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
+适用版本：0.0.2（versionCode 2，包名 `com.zenkit.manager`）。以下步骤用于人工验收纯代码改动，不依赖自动化测试；构建产物位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
 ## 0. 准备
 

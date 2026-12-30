@@ -4,7 +4,11 @@ All notable changes to Manager will be documented in this file.
 
 The format is based on Keep a Changelog.
 
-## [Unreleased]
+## [0.0.2] - 2026-12-31
+
+### 变更
+
+- 版本号升至 `0.0.2`（`VERSION_NAME=0.0.2`，`VERSION_CODE=2`）；包名与 `applicationId` 未改动。
 
 ### Added
 
@@ -66,7 +70,7 @@ The format is based on Keep a Changelog.
 
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 233 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,685,353 字节），`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测），清理建议与回收站、应用占用明细、多语言均需在真机逐页验收。
+- 验证状态：`:app:testDebugUnitTest` 全部 233 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,329,293 字节），`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对 `versionCode=2`、`versionName=0.0.2`。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测），清理建议与回收站、应用占用明细、多语言均需在真机逐页验收。
 - 人工验收：需真机 / 模拟器验证的场景整理为分步验收清单 `docs/acceptance.md`，覆盖权限引导、存储分析与扫描缓存、类别 / 文件详情与缩略图、清理建议（分类 / 勾选 / 预览 / 二次确认 / 逐项结果）与回收站（恢复 / 永久删除 / 清空）、应用占用明细与排序、应用搜索与详情 / 卸载（含卸载后详情页自动关闭）、主题与配置重建、多语言切换（5 种语言逐页检查）；本轮未上机执行。
 
 ## [0.0.1] - 2026-12-29
