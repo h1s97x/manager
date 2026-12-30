@@ -402,4 +402,8 @@
     <string name="detail_move_confirm_message">「%1$s」（%2$s）將移入回收站，原位置不再保留，可在回收站復原。</string>
     <string name="detail_move_confirm_action">確認移入</string>
     <string name="detail_moving">正在移動…</string>
+    <string name="sort_cache_desc">按快取</string>
+    <string name="sort_data_desc">按資料</string>
+    <string name="app_detail_restricted_notice">系統限制：本應用程式無法直接清理其他應用的快取與資料，請前往系統應用程式詳情頁清理。</string>
+    <string name="app_detail_open_system_clean">前往系統應用程式詳情頁清理</string>
 </resources>

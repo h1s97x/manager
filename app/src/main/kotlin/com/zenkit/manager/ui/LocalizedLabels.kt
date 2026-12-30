@@ -43,6 +43,8 @@ fun categoryLabel(category: StorageCategory): String = stringResource(
 fun appSortLabel(sort: AppSort): String = stringResource(
     when (sort) {
         AppSort.SIZE_DESC -> R.string.sort_size_desc
+        AppSort.CACHE_DESC -> R.string.sort_cache_desc
+        AppSort.DATA_DESC -> R.string.sort_data_desc
         AppSort.NAME -> R.string.sort_name
         AppSort.INSTALL_TIME_DESC -> R.string.sort_install_time_desc
     },

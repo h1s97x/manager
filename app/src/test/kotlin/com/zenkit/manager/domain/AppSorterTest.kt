@@ -163,4 +163,64 @@ class AppSorterTest {
         assertTrue(AppSorter.apply(sample, query = "no-such-app").isEmpty())
         assertTrue(AppSorter.apply(sample, filter = AppFilter.USER, query = "Beta").isEmpty())
     }
+
+    private fun exactApp(
+        pkg: String,
+        label: String,
+        apk: Long,
+        data: Long,
+        cache: Long,
+        installTime: Long = 0L,
+    ) = InstalledAppInfo(
+        packageName = pkg,
+        label = label,
+        versionName = "1.0",
+        targetSdk = 36,
+        minSdk = 26,
+        firstInstallTime = installTime,
+        lastUpdateTime = installTime,
+        isSystem = false,
+        size = AppSize(
+            totalBytes = apk + data + cache,
+            apkBytes = apk,
+            dataBytes = data,
+            cacheBytes = cache,
+            exact = true,
+        ),
+    )
+
+    private val exactSample = listOf(
+        exactApp("com.a", "Alpha", apk = 100, data = 300, cache = 50),
+        exactApp("com.b", "Beta", apk = 400, data = 100, cache = 500),
+        exactApp("com.c", "Gamma", apk = 200, data = 200, cache = 200),
+    )
+
+    @Test
+    fun sortsByCacheDescending() {
+        val sorted = AppSorter.apply(exactSample, AppSort.CACHE_DESC, AppFilter.ALL)
+        assertEquals(listOf("Beta", "Gamma", "Alpha"), sorted.map { it.label })
+    }
+
+    @Test
+    fun sortsByDataDescending() {
+        val sorted = AppSorter.apply(exactSample, AppSort.DATA_DESC, AppFilter.ALL)
+        assertEquals(listOf("Alpha", "Gamma", "Beta"), sorted.map { it.label })
+    }
+
+    @Test
+    fun cacheAndDataSortsFallBackToTotalThenLabelThenPackage() {
+        val apps = listOf(
+            exactApp("com.z", "Same", apk = 10, data = 0, cache = 0),
+            exactApp("com.a", "Same", apk = 20, data = 0, cache = 0),
+            exactApp("com.m", "same", apk = 20, data = 0, cache = 0),
+        )
+        assertEquals(
+            listOf("com.a", "com.m", "com.z"),
+            AppSorter.apply(apps, AppSort.CACHE_DESC, AppFilter.ALL).map { it.packageName },
+        )
+        assertEquals(
+            listOf("com.a", "com.m", "com.z"),
+            AppSorter.apply(apps, AppSort.DATA_DESC, AppFilter.ALL).map { it.packageName },
+        )
+    }
 }

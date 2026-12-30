@@ -39,6 +39,8 @@ data class InstalledAppInfo(
 
 enum class AppSort(val label: String) {
     SIZE_DESC("按大小"),
+    CACHE_DESC("按缓存"),
+    DATA_DESC("按数据"),
     NAME("按名称"),
     INSTALL_TIME_DESC("按安装时间"),
 }
@@ -77,6 +79,14 @@ object AppSorter {
         }
         val comparator: Comparator<InstalledAppInfo> = when (sort) {
             AppSort.SIZE_DESC -> compareByDescending<InstalledAppInfo> { it.size.totalBytes }
+                .thenBy { it.label.lowercase() }
+                .thenBy { it.packageName }
+            AppSort.CACHE_DESC -> compareByDescending<InstalledAppInfo> { it.size.cacheBytes }
+                .thenByDescending { it.size.totalBytes }
+                .thenBy { it.label.lowercase() }
+                .thenBy { it.packageName }
+            AppSort.DATA_DESC -> compareByDescending<InstalledAppInfo> { it.size.dataBytes }
+                .thenByDescending { it.size.totalBytes }
                 .thenBy { it.label.lowercase() }
                 .thenBy { it.packageName }
             AppSort.NAME -> compareBy<InstalledAppInfo> { it.label.lowercase() }

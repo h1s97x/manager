@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,6 +71,7 @@ import com.zenkit.manager.ui.theme.pressClickable
 import com.zenkit.manager.ui.theme.staggeredEntrance
 import com.zenkit.manager.ui.theme.successTone
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppsScreen(
     state: ManagerUiState,
@@ -166,6 +169,19 @@ fun AppsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.onAccentSoft.copy(alpha = 0.76f),
                         )
+                        if (!firstLoad && apps.exactSizes) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.app_detail_size_breakdown,
+                                    Formatters.formatBytes(apps.totalApkBytes),
+                                    Formatters.formatBytes(apps.totalDataBytes),
+                                    Formatters.formatBytes(apps.totalCacheBytes),
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.onAccentSoft.copy(alpha = 0.76f),
+                            )
+                        }
                     }
                 }
 
@@ -231,16 +247,16 @@ fun AppsScreen(
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 AppSort.entries.forEach { sort ->
                                     ManagerChip(
                                         text = appSortLabel(sort),
                                         selected = apps.sort == sort,
                                         onClick = { viewModel.changeAppSort(sort) },
-                                        modifier = Modifier.weight(1f),
                                     )
                                 }
                             }
@@ -434,6 +450,21 @@ fun AppRowContent(app: InstalledAppInfo) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (app.size.exact) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(
+                        R.string.app_detail_size_breakdown,
+                        Formatters.formatBytes(app.size.apkBytes),
+                        Formatters.formatBytes(app.size.dataBytes),
+                        Formatters.formatBytes(app.size.cacheBytes),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {

@@ -402,4 +402,8 @@
     <string name="detail_move_confirm_message">%1$s (%2$s) moves to the recycle bin. It leaves its current location and can be restored from the recycle bin.</string>
     <string name="detail_move_confirm_action">Confirm move</string>
     <string name="detail_moving">Moving…</string>
+    <string name="sort_cache_desc">By cache</string>
+    <string name="sort_data_desc">By data</string>
+    <string name="app_detail_restricted_notice">System restriction: this app cannot clear other apps cache or data directly. Clear them from the system app info page.</string>
+    <string name="app_detail_open_system_clean">Clear from system app info</string>
 </resources>

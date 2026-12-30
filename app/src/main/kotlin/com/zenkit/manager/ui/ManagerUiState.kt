@@ -63,6 +63,9 @@ data class AppsState(
     val visibleApps: List<InstalledAppInfo> get() = AppSorter.apply(apps, sort, filter, query)
     val searching: Boolean get() = query.isNotBlank()
     val totalBytes: Long get() = apps.sumOf { it.size.totalBytes }
+    val totalApkBytes: Long get() = apps.sumOf { it.size.apkBytes }
+    val totalDataBytes: Long get() = apps.sumOf { it.size.dataBytes }
+    val totalCacheBytes: Long get() = apps.sumOf { it.size.cacheBytes }
     val userCount: Int get() = apps.count { !it.isSystem }
     val systemCount: Int get() = apps.count { it.isSystem }
 }

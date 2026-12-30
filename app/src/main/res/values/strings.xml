@@ -402,4 +402,8 @@
     <string name="detail_move_confirm_message">「%1$s」（%2$s）将移入回收站，原位置不再保留，可在回收站恢复。</string>
     <string name="detail_move_confirm_action">确认移入</string>
     <string name="detail_moving">正在移动…</string>
+    <string name="sort_cache_desc">按缓存</string>
+    <string name="sort_data_desc">按数据</string>
+    <string name="app_detail_restricted_notice">系统限制：本应用无法直接清理其他应用的缓存与数据，请前往系统应用详情页清理。</string>
+    <string name="app_detail_open_system_clean">前往系统应用详情页清理</string>
 </resources>

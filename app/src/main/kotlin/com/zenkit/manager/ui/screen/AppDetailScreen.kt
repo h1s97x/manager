@@ -167,6 +167,23 @@ fun AppDetailScreen(
 
                 Column(
                     modifier = Modifier.staggeredEntrance(4),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    InlineNotice(
+                        text = stringResource(R.string.app_detail_restricted_notice),
+                        glyph = ManagerGlyph.LOCK,
+                        tint = palette.warning,
+                    )
+                    SecondaryButton(
+                        text = stringResource(R.string.app_detail_open_system_clean),
+                        onClick = { viewModel.openAppDetails(app.packageName) },
+                        modifier = Modifier.fillMaxWidth(),
+                        glyph = ManagerGlyph.EXTERNAL,
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.staggeredEntrance(5),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     PrimaryButton(

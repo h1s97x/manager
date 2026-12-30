@@ -402,4 +402,8 @@
     <string name="detail_move_confirm_message">「%1$s」（%2$s）をゴミ箱へ移動します。元の場所からはなくなり、ゴミ箱から復元できます。</string>
     <string name="detail_move_confirm_action">移動する</string>
     <string name="detail_moving">移動中…</string>
+    <string name="sort_cache_desc">キャッシュ順</string>
+    <string name="sort_data_desc">データ順</string>
+    <string name="app_detail_restricted_notice">システム制限により、他のアプリのキャッシュやデータは直接削除できません。システムのアプリア情報から削除してください。</string>
+    <string name="app_detail_open_system_clean">システムのアプリア情報で削除</string>
 </resources>
