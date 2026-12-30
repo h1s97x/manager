@@ -17,6 +17,16 @@ The format is based on Keep a Changelog.
 - 多语言支持：新增 `values-en`、`values-zh-rTW`、`values-ja`、`values-ko` 四套本地化资源，与默认简体中文共 5 套 304 个 key 完全对齐；界面文案改用 `stringResource` 并新增 `LocalizedLabels`（页签、分类、排序、筛选、电量、清理类型、主题、扫描档位、权限模式、错误与日期时间辅助函数）；ViewModel 的 `UiMessage` 携带资源 ID 与参数、状态错误携带 `errorResId`，空消息时按当前语言回退；清理器、存储扫描器与应用仓库错误提示改用字符串资源；`Formatters` 日期未知占位支持调用方传入本地化文本。新增 `StringResourcesTest` 校验 5 套资源 key、占位符与源码引用一致，并补充 ViewModel 消息资源元数据与 `Formatters` 本地化未知文案单测（176 → 185 项）。
 - 领域、存储与 ViewModel 新增对应单元测试（`ThumbnailPolicyTest`、`CleanupHistoryTest`、`PreferencesCleanupHistoryStoreTest`、`ScanCacheCodecTest`、`FileScanCacheStoreTest` 及 ViewModel 用例）。
 - 单元测试覆盖体检：面向带空态、异常输入、边界值、并列排序、状态恢复与失败路径的纯逻辑层与 ViewModel 补充用例，覆盖 Formatters、StorageRules、AppSorter、CleanupHistoryCodec、ScanCacheCodec、ThumbnailPolicy、PermissionPolicy、SettingsCodec、DeviceModels 及 ManagerViewModel；另补充 `StorageScanResult.filesIn` 的类别过滤、体积降序与名称不区分大小写排序用例，以及应用列表失败空态经重试恢复、设置与清理记录加载失败回退默认值的 ViewModel 用例，清理类型区分缓存 / 空文件夹清理并互斥并发的用例，以及应用卸载后自动关闭详情页、仍存在或非应用详情不误关的用例，以及首页刷新同时更新设备状态与应用数量、应用读取失败不影响设备状态刷新，异常 / 清理失败信息为空白时回退默认文案的用例，以及百分比四舍五入不再截断少 1 的用例，以及缓存读取晚于新扫描完成时不覆盖新结果、有结果且权限未变时返回前台不重复扫描、已加载列表切到应用页不重复读取、切换页签关闭详情路由、无权限时直接触发扫描不启动并清除旧错误、删除非文件详情下的文件不误关页面、刷新应用列表保留搜索词 / 筛选 / 排序的用例。
+- 可信清理闭环：清理建议改为可解释条目，每条列出扫到了什么（缓存目录 / 空文件夹 / 大文件）、所在位置、占用与文件数、判定原因（目录名符合缓存特征 / 本应用自身缓存 / 空目录 / 达到大文件阈值）与是否可回退；新增 `CleanupItem` / `CleanupItemKind` / `CleanupReason` / `CleanItemResult` / `CleanItemStatus` 与纯函数 `CleanupPlanner`（生成建议、按类别筛选、按选择汇总）。
+- 回收站：新增 `RecycleBin` 契约、版本化清单编解码 `TrashCodec` 与文件系统实现 `FileRecycleBin`（共享存储根目录 `.zenkit-trash/`，清单 `trash_manifest_v1.txt` 位于应用私有目录）。只接收共享存储内、非受保护目录、非回收站内的普通文件与空文件夹，缓存目录直接拒绝；移动或清单写入失败时把文件搬回原位，不留半截状态；永久删除不跟随符号链接，删不掉的条目保留在清单等待重试；`StorageRules` 把 `.zenkit-trash` 列入受保护顶层目录。
+- 勾选预览、二次确认与逐项结果：存储页新增「清理建议」区块，支持按类别切换、全选本类、清空选择与逐条勾选，预览区汇总已选条数与可回退 / 不可恢复各自占用；执行前弹窗二次确认（含不可恢复项时为危险样式），执行后展示实际释放量与逐项结果（已删除 / 已移入回收站 / 已跳过 / 失败原因），移入回收站不计入释放量；新增「回收站」区块，支持逐条恢复、逐条永久删除与清空回收站（均需二次确认）。
+- 应用占用明细：授权「使用情况访问」后，应用列表行与顶部汇总显示安装包 / 数据 / 缓存三项占用；排序新增「按缓存」「按数据」（并列时依次回落到总大小、名称、包名），排序标签改为自动换行布局；应用详情页新增系统限制提示与「前往系统应用详情页清理」入口。
+- 新增单元测试：`CleanupPlannerTest`、`TrashCodecTest`、`FileRecycleBinTest`、回收站与逐项清理结果的 ViewModel 用例、`StorageRulesTest` 回收站保护用例与 `AppSorterTest` 缓存 / 数据排序用例（当前共 233 项）。
+
+### Changed
+
+- 存储页移除「清理全部缓存」「移除全部空文件夹」两个一键入口，改为统一的勾选 + 预览 + 二次确认流程；ViewModel 的按类型清理方法与对应单测保留。
+- 文件详情页新增「移入回收站」主操作（带二次确认与提示），原「永久删除」保留为危险次按钮。
 
 ### Fixed
 
@@ -56,8 +66,8 @@ The format is based on Keep a Changelog.
 
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 185 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,619,845 字节），`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测），多语言需在真机切换系统语言逐页验收。
-- 人工验收：需真机 / 模拟器验证的场景整理为分步验收清单 `docs/acceptance.md`，覆盖权限引导、存储分析与扫描缓存、类别 / 文件详情与缩略图、缓存与空目录清理（含清理类型区分文案）、应用搜索与详情 / 卸载（含卸载后详情页自动关闭）、主题与配置重建、多语言切换（5 种语言逐页检查）；本轮未上机执行。
+- 验证状态：`:app:testDebugUnitTest` 全部 233 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,685,353 字节），`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限。上机实测未在本轮进行（本轮仅做纯代码功能与 JVM 单测），清理建议与回收站、应用占用明细、多语言均需在真机逐页验收。
+- 人工验收：需真机 / 模拟器验证的场景整理为分步验收清单 `docs/acceptance.md`，覆盖权限引导、存储分析与扫描缓存、类别 / 文件详情与缩略图、清理建议（分类 / 勾选 / 预览 / 二次确认 / 逐项结果）与回收站（恢复 / 永久删除 / 清空）、应用占用明细与排序、应用搜索与详情 / 卸载（含卸载后详情页自动关闭）、主题与配置重建、多语言切换（5 种语言逐页检查）；本轮未上机执行。
 
 ## [0.0.1] - 2026-12-29
 
