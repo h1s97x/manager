@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [0.0.4] - 2026-12-31
 
+### 变更
+
+- 版本号升至 `0.0.4`（`VERSION_NAME=0.0.4`，`VERSION_CODE=4`）；包名与 `applicationId` 未改动。
+
 ### Added
 
 - 安装包清理建议：`CleanupPlanner` 把扫描结果中的安装包文件（APK / APKS / XAPK / AAB，分类为「安装包」）列入可解释清理建议，判定原因为「安装包文件（APK / APKS / XAPK / AAB）」（`CleanupReason.INSTALL_PACKAGE`，界面与 4 种外语资源同步），与缓存目录、空文件夹、大文件一起参与分类切换、勾选预览、二次确认与逐项结果；已在缓存目录内或已作为大文件列出的安装包不重复生成，文件项保持可回退（默认移入回收站），建议按体积降序、名称与路径排序。
@@ -15,7 +19,7 @@ The format is based on Keep a Changelog.
 
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 290 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功，`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对版本号。安装包建议、重复文件查找与忽略名单仅覆盖纯代码与 JVM 单测，真机实测留待后续验收。
+- 验证状态：`:app:testDebugUnitTest` 全部 290 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,412,565 字节），`:app:ktlintCheck` 通过；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对 `versionCode=4`、`versionName=0.0.4`。安装包建议、重复文件查找与忽略名单仅覆盖纯代码与 JVM 单测，真机实测留待后续验收。
 - 人工验收：安装包清理建议与忽略名单、重复文件查找验收步骤见 `docs/acceptance.md` §2.7、§2.8 与 §4；本轮未上机执行。
 
 ## [0.0.3] - 2026-12-31
