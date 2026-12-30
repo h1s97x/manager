@@ -44,6 +44,7 @@ enum class TrashFailureReason(val label: String) {
     RESTORE_FAILED("恢复失败"),
     PURGE_FAILED("永久删除失败"),
     MANIFEST_FAILED("回收站记录保存失败"),
+    UNREADABLE("无法读取文件夹内容"),
 }
 
 /**

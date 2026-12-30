@@ -3,7 +3,11 @@ package com.zenkit.manager.data
 import android.content.Context
 import com.zenkit.manager.R
 import com.zenkit.manager.domain.model.CacheSuggestion
+import com.zenkit.manager.domain.model.CleanItemResult
+import com.zenkit.manager.domain.model.CleanItemStatus
 import com.zenkit.manager.domain.model.CleanResult
+import com.zenkit.manager.domain.model.CleanupItemKind
+import com.zenkit.manager.domain.model.CleanupPlanner
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.StorageRules
 import kotlinx.coroutines.Dispatchers
@@ -18,12 +22,23 @@ import java.nio.file.Files
  */
 class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
     override suspend fun deleteFile(rootPath: String, path: String): CleanResult = withContext(Dispatchers.IO) {
-        deleteFileBlocking(rootPath, path)
+        val raw = deleteFileBlocking(rootPath, path)
+        raw.copy(
+            itemResults = listOf(
+                itemResult(
+                    itemId = CleanupPlanner.itemId(CleanupItemKind.FILE, path),
+                    name = File(path).name.ifEmpty { path },
+                    kind = CleanupItemKind.FILE,
+                    result = raw,
+                ),
+            ),
+        )
     }
 
     override suspend fun cleanCache(rootPath: String, suggestions: List<CacheSuggestion>): CleanResult =
         withContext(Dispatchers.IO) {
             val failures = ArrayList<String>()
+            val itemResults = ArrayList<CleanItemResult>()
             var removed = 0
             var freed = 0L
             val root = canonical(rootPath)
@@ -31,69 +46,105 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
                 return@withContext CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_invalid_root)))
             }
             for (suggestion in suggestions) {
+                val itemId = CleanupPlanner.itemId(CleanupItemKind.CACHE_DIR, suggestion.path)
                 if (suggestion.isOwnAppCache) {
                     val target = canonical(suggestion.path)
                     val allowed = ownCachePaths()
                     if (target == null || allowed.none { it.path == target.path } || !File(target.path).isDirectory) {
-                        failures.add(context.getString(R.string.cleaner_not_own_cache, suggestion.name))
+                        val message = context.getString(R.string.cleaner_not_own_cache, suggestion.name)
+                        failures.add(message)
+                        itemResults.add(failedItem(itemId, suggestion.name, CleanupItemKind.CACHE_DIR, message))
                         continue
                     }
                     if (isSymbolicLink(File(target.path))) {
-                        failures.add(context.getString(R.string.cleaner_skip_symlink, suggestion.name))
+                        val message = context.getString(R.string.cleaner_skip_symlink, suggestion.name)
+                        failures.add(message)
+                        itemResults.add(failedItem(itemId, suggestion.name, CleanupItemKind.CACHE_DIR, message))
                         continue
                     }
                     val result = deleteContents(File(target.path), target)
                     removed += result.removedItems
                     freed += result.freedBytes
                     failures += result.failures
+                    itemResults.add(itemResult(itemId, suggestion.name, CleanupItemKind.CACHE_DIR, result))
                 } else {
                     val target = validateCacheDir(root, suggestion.path)
                     if (target == null) {
-                        failures.add(context.getString(R.string.cleaner_invalid_or_protected, suggestion.name))
+                        val message = context.getString(R.string.cleaner_invalid_or_protected, suggestion.name)
+                        failures.add(message)
+                        itemResults.add(failedItem(itemId, suggestion.name, CleanupItemKind.CACHE_DIR, message))
                         continue
                     }
                     val result = deleteContents(File(target.path), target)
                     removed += result.removedItems
                     freed += result.freedBytes
                     failures += result.failures
+                    itemResults.add(itemResult(itemId, suggestion.name, CleanupItemKind.CACHE_DIR, result))
                 }
             }
-            CleanResult(removed, freed, failures)
+            CleanResult(removed, freed, failures, itemResults)
         }
 
     override suspend fun cleanEmptyDirs(rootPath: String, dirs: List<EmptyDirSuggestion>): CleanResult =
         withContext(Dispatchers.IO) {
             val failures = ArrayList<String>()
+            val itemResults = ArrayList<CleanItemResult>()
             var removed = 0
             val root = canonical(rootPath) ?: return@withContext CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_invalid_root)))
             val ordered = dirs.sortedWith(compareByDescending<EmptyDirSuggestion> { it.path.length }.thenBy { it.path })
             for (suggestion in ordered) {
+                val itemId = CleanupPlanner.itemId(CleanupItemKind.EMPTY_DIR, suggestion.path)
                 val target = canonical(suggestion.path)
                 if (target == null || !isSafeSharedPath(root, target)) {
-                    failures.add(context.getString(R.string.cleaner_invalid_or_protected, suggestion.name))
+                    val message = context.getString(R.string.cleaner_invalid_or_protected, suggestion.name)
+                    failures.add(message)
+                    itemResults.add(failedItem(itemId, suggestion.name, CleanupItemKind.EMPTY_DIR, message))
                     continue
                 }
                 val file = File(target.path)
                 if (!file.isDirectory || isSymbolicLink(file)) {
-                    failures.add(context.getString(R.string.cleaner_not_directory, suggestion.name))
+                    val message = context.getString(R.string.cleaner_not_directory, suggestion.name)
+                    failures.add(message)
+                    itemResults.add(failedItem(itemId, suggestion.name, CleanupItemKind.EMPTY_DIR, message))
                     continue
                 }
                 val children = runCatching { file.listFiles() }.getOrNull()
                 if (children == null) {
-                    failures.add(context.getString(R.string.cleaner_unreadable_dir, suggestion.name))
+                    val message = context.getString(R.string.cleaner_unreadable_dir, suggestion.name)
+                    failures.add(message)
+                    itemResults.add(failedItem(itemId, suggestion.name, CleanupItemKind.EMPTY_DIR, message))
                     continue
                 }
                 if (children.isNotEmpty()) {
                     // 清理过程中目录里又出现了新文件，保守跳过，不算失败。
+                    itemResults.add(
+                        CleanItemResult(
+                            itemId = itemId,
+                            name = suggestion.name,
+                            kind = CleanupItemKind.EMPTY_DIR,
+                            status = CleanItemStatus.SKIPPED,
+                        ),
+                    )
                     continue
                 }
                 if (file.delete()) {
                     removed++
+                    itemResults.add(
+                        CleanItemResult(
+                            itemId = itemId,
+                            name = suggestion.name,
+                            kind = CleanupItemKind.EMPTY_DIR,
+                            status = CleanItemStatus.REMOVED,
+                            removedItems = 1,
+                        ),
+                    )
                 } else {
-                    failures.add(context.getString(R.string.cleaner_delete_failed, suggestion.name))
+                    val message = context.getString(R.string.cleaner_delete_failed, suggestion.name)
+                    failures.add(message)
+                    itemResults.add(failedItem(itemId, suggestion.name, CleanupItemKind.EMPTY_DIR, message))
                 }
             }
-            CleanResult(removed, 0L, failures)
+            CleanResult(removed, 0L, failures, itemResults)
         }
 
     private fun deleteFileBlocking(rootPath: String, path: String): CleanResult {
@@ -117,6 +168,35 @@ class AndroidStorageCleaner(private val context: Context) : StorageCleaner {
             CleanResult(0, 0L, listOf(context.getString(R.string.cleaner_delete_write_failed)))
         }
     }
+
+    /** 汇总单项执行结果：没有失败记为已删除，有失败则记为失败并保留已释放的体积。 */
+    private fun itemResult(
+        itemId: String,
+        name: String,
+        kind: CleanupItemKind,
+        result: CleanResult,
+    ): CleanItemResult = CleanItemResult(
+        itemId = itemId,
+        name = name,
+        kind = kind,
+        status = if (result.failures.isEmpty()) CleanItemStatus.REMOVED else CleanItemStatus.FAILED,
+        removedItems = result.removedItems,
+        freedBytes = result.freedBytes,
+        detail = result.failures.firstOrNull(),
+    )
+
+    private fun failedItem(
+        itemId: String,
+        name: String,
+        kind: CleanupItemKind,
+        detail: String,
+    ): CleanItemResult = CleanItemResult(
+        itemId = itemId,
+        name = name,
+        kind = kind,
+        status = CleanItemStatus.FAILED,
+        detail = detail,
+    )
 
     private fun validateCacheDir(root: File, path: String): File? {
         val target = canonical(path) ?: return null
