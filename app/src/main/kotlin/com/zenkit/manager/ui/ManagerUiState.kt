@@ -4,8 +4,12 @@ import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppSort
 import com.zenkit.manager.domain.model.AppSorter
+import com.zenkit.manager.domain.model.CleanItemResult
+import com.zenkit.manager.domain.model.CleanItemStatus
 import com.zenkit.manager.domain.model.CleanupHistoryCodec
+import com.zenkit.manager.domain.model.CleanupItem
 import com.zenkit.manager.domain.model.CleanupKind
+import com.zenkit.manager.domain.model.CleanupPlanner
 import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.CleanupStats
 import com.zenkit.manager.domain.model.DeviceOverview
@@ -14,6 +18,7 @@ import com.zenkit.manager.domain.model.InstalledAppInfo
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageScanResult
+import com.zenkit.manager.domain.model.TrashEntry
 import com.zenkit.manager.ui.theme.ManagerGlyph
 
 enum class ManagerTab(val label: String, val glyph: ManagerGlyph) {
@@ -68,7 +73,27 @@ data class UiMessage(
     val isError: Boolean = false,
     val resourceId: Int? = null,
     val args: List<Any> = emptyList(),
+    /** 需要本地化的补充原因（如回收站失败原因），界面在正文后追加。 */
+    val reasonResId: Int? = null,
 )
+
+/**
+ * 一次「按选择清理」的执行结果：逐项结果解释每一项到底怎么了，
+ * [freedBytes] 只统计真正释放的空间（移入回收站记为 0）。
+ */
+data class CleanupOutcome(
+    val itemResults: List<CleanItemResult>,
+    val freedBytes: Long,
+    val finishedAtMillis: Long,
+) {
+    val removedCount: Int get() = itemResults.count { it.status == CleanItemStatus.REMOVED }
+    val trashedCount: Int get() = itemResults.count { it.status == CleanItemStatus.MOVED_TO_TRASH }
+    val skippedCount: Int get() = itemResults.count { it.status == CleanItemStatus.SKIPPED }
+    val failedCount: Int get() = itemResults.count { it.status == CleanItemStatus.FAILED }
+    val handledCount: Int get() = removedCount + trashedCount
+    val totalCount: Int get() = itemResults.size
+    val hasFailures: Boolean get() = failedCount > 0
+}
 
 data class ManagerUiState(
     val tab: ManagerTab = ManagerTab.HOME,
@@ -82,8 +107,19 @@ data class ManagerUiState(
     val apps: AppsState = AppsState(),
     val cleaningKind: CleanupKind? = null,
     val cleanupHistory: List<CleanupRecord> = emptyList(),
+    val selectedCleanupIds: Set<String> = emptySet(),
+    val cleanupOutcome: CleanupOutcome? = null,
+    val trashEntries: List<TrashEntry> = emptyList(),
+    val trashBusy: Boolean = false,
     val message: UiMessage? = null,
 ) {
     val cleaning: Boolean get() = cleaningKind != null
     val cleanupStats: CleanupStats get() = CleanupHistoryCodec.stats(cleanupHistory)
+
+    /** 当前扫描结果对应的全部可解释清理建议。 */
+    val cleanupItems: List<CleanupItem> get() = scan.result?.let { CleanupPlanner.items(it) } ?: emptyList()
+    val selectedItems: List<CleanupItem> get() = CleanupPlanner.selected(cleanupItems, selectedCleanupIds)
+    val selectedBytes: Long get() = CleanupPlanner.totalBytes(selectedItems)
+    val trashCount: Int get() = trashEntries.size
+    val trashBytes: Long get() = trashEntries.sumOf { it.sizeBytes.coerceAtLeast(0L) }
 }

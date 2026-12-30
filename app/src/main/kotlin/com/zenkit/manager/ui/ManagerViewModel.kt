@@ -16,17 +16,28 @@ import com.zenkit.manager.domain.StorageAccessMode
 import com.zenkit.manager.domain.model.AppFilter
 import com.zenkit.manager.domain.model.AppSort
 import com.zenkit.manager.domain.model.CacheSuggestion
+import com.zenkit.manager.domain.model.CleanItemResult
+import com.zenkit.manager.domain.model.CleanItemStatus
+import com.zenkit.manager.domain.model.CleanResult
 import com.zenkit.manager.domain.model.CleanupHistoryCodec
 import com.zenkit.manager.domain.model.CleanupHistoryStore
+import com.zenkit.manager.domain.model.CleanupItem
+import com.zenkit.manager.domain.model.CleanupItemKind
 import com.zenkit.manager.domain.model.CleanupKind
+import com.zenkit.manager.domain.model.CleanupPlanner
 import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.EmptyDirSuggestion
 import com.zenkit.manager.domain.model.FileRecord
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
+import com.zenkit.manager.domain.model.RecycleBin
 import com.zenkit.manager.domain.model.ScanCacheStore
 import com.zenkit.manager.domain.model.ScanMode
+import com.zenkit.manager.domain.model.StorageScanResult
 import com.zenkit.manager.domain.model.ThemeMode
+import com.zenkit.manager.domain.model.TrashActionResult
+import com.zenkit.manager.domain.model.TrashEntry
+import com.zenkit.manager.domain.model.TrashFailureReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,6 +57,7 @@ class ManagerViewModel(
     private val deviceStatusProvider: DeviceStatusProvider,
     private val cleanupHistoryStore: CleanupHistoryStore,
     private val scanCacheStore: ScanCacheStore,
+    private val recycleBin: RecycleBin,
     private val clock: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val ownsScope: Boolean = true,
@@ -70,6 +82,7 @@ class ManagerViewModel(
         loadCachedScan()
         refreshOverview()
         refreshApps()
+        refreshTrash()
     }
 
     override fun onCleared() {
@@ -105,11 +118,27 @@ class ManagerViewModel(
                             hasScanned = true,
                             fromCache = true,
                         ),
+                        selectedCleanupIds = pruneSelection(current, cached),
                     )
                 } else {
                     current
                 }
             }
+        }
+    }
+
+    /** 扫描结果变化后丢弃已不存在的勾选项，避免勾选数量与列表对不上。 */
+    private fun pruneSelection(current: ManagerUiState, result: StorageScanResult): Set<String> {
+        val selected = current.selectedCleanupIds
+        if (selected.isEmpty()) return selected
+        return selected.intersect(CleanupPlanner.items(result).map { it.id }.toSet())
+    }
+
+    /** 读取回收站清单；读取失败时静默保持空列表，不打扰用户。 */
+    fun refreshTrash() {
+        scope.launch {
+            val entries = runCatching { recycleBin.entries() }.getOrDefault(emptyList())
+            _state.update { it.copy(trashEntries = entries) }
         }
     }
 
@@ -312,8 +341,8 @@ class ManagerViewModel(
         scope.launch {
             val result = runCatching { storageScanner.scan(limits) }
             result.onSuccess { scanResult ->
-                _state.update {
-                    it.copy(
+                _state.update { current ->
+                    current.copy(
                         scan = ScanState(
                             scanning = false,
                             result = scanResult,
@@ -321,6 +350,7 @@ class ManagerViewModel(
                             hasScanned = true,
                             fromCache = false,
                         ),
+                        selectedCleanupIds = pruneSelection(current, scanResult),
                     )
                 }
                 runCatching { scanCacheStore.save(scanResult) }
@@ -489,6 +519,316 @@ class ManagerViewModel(
         }
     }
 
+    /** 勾选或取消勾选一条清理建议；扫描结果变化后会自动丢弃已不存在的项。 */
+    fun toggleCleanupSelection(itemId: String) {
+        _state.update { current ->
+            val ids = current.selectedCleanupIds
+            val next = if (itemId in ids) ids - itemId else ids + itemId
+            current.copy(selectedCleanupIds = next)
+        }
+    }
+
+    /** 全选当前扫描结果中的建议；传入 [kind] 时只全选该类别。 */
+    fun selectAllCleanupItems(kind: CleanupItemKind? = null) {
+        _state.update { current ->
+            val items = current.cleanupItems
+            val targets = if (kind == null) items else items.filter { it.kind == kind }
+            current.copy(selectedCleanupIds = current.selectedCleanupIds + targets.map { it.id })
+        }
+    }
+
+    fun clearCleanupSelection() {
+        if (_state.value.selectedCleanupIds.isEmpty()) return
+        _state.update { it.copy(selectedCleanupIds = emptySet()) }
+    }
+
+    fun dismissCleanupOutcome() {
+        if (_state.value.cleanupOutcome == null) return
+        _state.update { it.copy(cleanupOutcome = null) }
+    }
+
+    /**
+     * 按勾选执行清理：缓存目录直接清内容（不可恢复），文件与空文件夹移入回收站（可恢复）。
+     * 执行后给出逐项结果与实际释放量，并刷新回收站与扫描结果。
+     */
+    fun runSelectedCleanup() {
+        val current = _state.value
+        if (current.cleaning || current.scan.scanning || current.trashBusy) return
+        val scanResult = current.scan.result ?: return
+        val items = CleanupPlanner.selected(CleanupPlanner.items(scanResult), current.selectedCleanupIds)
+        if (items.isEmpty()) {
+            showMessage(
+                text = "请先勾选要清理的项目",
+                isError = true,
+                resourceId = R.string.msg_selection_empty,
+            )
+            return
+        }
+        _state.update { it.copy(cleaningKind = CleanupKind.MIXED) }
+        scope.launch {
+            val byId = LinkedHashMap<String, CleanItemResult>(items.size)
+            var freed = 0L
+            val cacheItems = items.filter { it.kind == CleanupItemKind.CACHE_DIR }
+            if (cacheItems.isNotEmpty()) {
+                val cleaned = runCatching {
+                    storageCleaner.cleanCache(
+                        scanResult.rootPath,
+                        cacheItems.map(CleanupPlanner::toCacheSuggestion),
+                    )
+                }
+                cleaned.onSuccess { outcome ->
+                    freed += outcome.freedBytes.coerceAtLeast(0L)
+                    cacheResults(cacheItems, outcome).forEach { byId[it.itemId] = it }
+                }.onFailure { error ->
+                    val detail = errorDetail(error) ?: "未知错误"
+                    cacheItems.forEach { byId[it.id] = failedResult(it, detail) }
+                }
+            }
+            for (item in items.filter { it.kind != CleanupItemKind.CACHE_DIR }) {
+                val moved = runCatching { recycleBin.moveToTrash(scanResult.rootPath, item) }
+                moved.onSuccess { outcome ->
+                    byId[item.id] = if (outcome.entry != null) {
+                        CleanItemResult(
+                            itemId = item.id,
+                            name = item.name,
+                            kind = item.kind,
+                            status = CleanItemStatus.MOVED_TO_TRASH,
+                        )
+                    } else {
+                        CleanItemResult(
+                            itemId = item.id,
+                            name = item.name,
+                            kind = item.kind,
+                            status = CleanItemStatus.FAILED,
+                            detail = outcome.failureReason?.label,
+                            failureReason = outcome.failureReason,
+                        )
+                    }
+                }.onFailure { error ->
+                    byId[item.id] = failedResult(item, errorDetail(error) ?: "未知错误")
+                }
+            }
+            val outcome = CleanupOutcome(
+                itemResults = items.mapNotNull { byId[it.id] },
+                freedBytes = freed,
+                finishedAtMillis = clock(),
+            )
+            _state.update {
+                it.copy(
+                    cleaningKind = null,
+                    cleanupOutcome = outcome,
+                    selectedCleanupIds = emptySet(),
+                )
+            }
+            recordCleanup(CleanupKind.MIXED, outcome.handledCount, outcome.freedBytes)
+            showSelectedCleanupMessage(outcome)
+            refreshTrash()
+            if (outcome.handledCount > 0) startScan()
+        }
+    }
+
+    /** 文件详情页的默认动作：移入回收站而不是直接删除，误删后可以恢复。 */
+    fun moveFileToTrash(record: FileRecord) {
+        val current = _state.value
+        if (current.cleaning || current.scan.scanning || current.trashBusy) return
+        val scanResult = current.scan.result ?: return
+        _state.update { it.copy(cleaningKind = CleanupKind.TRASH_MOVE) }
+        scope.launch {
+            val item = CleanupPlanner.fileItem(record)
+            val moved = runCatching { recycleBin.moveToTrash(scanResult.rootPath, item) }
+            _state.update { it.copy(cleaningKind = null) }
+            moved.onSuccess { outcome ->
+                if (outcome.entry != null) {
+                    val route = _state.value.route
+                    if (route is ManagerRoute.FileDetail && route.record.path == record.path) {
+                        _state.update { it.copy(route = null) }
+                    }
+                    recordCleanup(CleanupKind.TRASH_MOVE, 1, 0L)
+                    showMessage(
+                        text = "已将 ${record.name} 移入回收站，可随时恢复",
+                        resourceId = R.string.msg_trash_moved,
+                        args = listOf(record.name),
+                    )
+                    refreshTrash()
+                    startScan()
+                } else {
+                    val reason = outcome.failureReason
+                    showTrashFailure(
+                        text = "移入回收站失败：${reason?.label ?: "未知错误"}",
+                        resourceId = R.string.msg_trash_move_failed,
+                        reason = reason,
+                    )
+                }
+            }.onFailure { error ->
+                showCleanupError(error)
+            }
+        }
+    }
+
+    /** 把回收站中的一条内容恢复到原位置；成功后重扫刷新占用。 */
+    fun restoreTrashEntry(entry: TrashEntry) {
+        if (_state.value.trashBusy || _state.value.cleaning) return
+        _state.update { it.copy(trashBusy = true) }
+        scope.launch {
+            val restored = runCatching { recycleBin.restore(entry) }
+            _state.update { it.copy(trashBusy = false) }
+            restored.onSuccess { outcome ->
+                refreshTrash()
+                if (outcome.succeeded > 0) {
+                    showMessage(
+                        text = "已恢复 ${entry.name}",
+                        resourceId = R.string.msg_trash_restore_done,
+                        args = listOf(entry.name),
+                    )
+                    startScan()
+                } else {
+                    val reason = outcome.failures.firstOrNull()?.reason
+                    showTrashFailure(
+                        text = "恢复失败：${reason?.label ?: "未知错误"}",
+                        resourceId = R.string.msg_trash_restore_failed,
+                        reason = reason,
+                    )
+                }
+            }.onFailure { error ->
+                showCleanupError(error)
+            }
+        }
+    }
+
+    /** 永久删除回收站中的一条内容：不可恢复，执行后记录实际释放量。 */
+    fun purgeTrashEntry(entry: TrashEntry) {
+        if (_state.value.trashBusy || _state.value.cleaning) return
+        _state.update { it.copy(trashBusy = true) }
+        scope.launch {
+            val purged = runCatching { recycleBin.purge(listOf(entry)) }
+            _state.update { it.copy(trashBusy = false) }
+            purged.onSuccess { outcome -> handlePurge(outcome, singleName = entry.name) }
+                .onFailure { error -> showCleanupError(error) }
+        }
+    }
+
+    /** 清空回收站：逐条永久删除，删不掉的条目保留在清单里等待重试。 */
+    fun emptyTrash() {
+        val current = _state.value
+        if (current.trashEntries.isEmpty() || current.trashBusy || current.cleaning) return
+        _state.update { it.copy(trashBusy = true) }
+        scope.launch {
+            val purged = runCatching { recycleBin.purge(current.trashEntries) }
+            _state.update { it.copy(trashBusy = false) }
+            purged.onSuccess { outcome -> handlePurge(outcome, singleName = null) }
+                .onFailure { error -> showCleanupError(error) }
+        }
+    }
+
+    /** 永久删除后的统一收尾：刷新清单、记录实际释放量并给出提示。 */
+    private suspend fun handlePurge(outcome: TrashActionResult, singleName: String?) {
+        refreshTrash()
+        if (outcome.succeeded > 0) {
+            recordCleanup(CleanupKind.TRASH_PURGE, outcome.succeeded, outcome.freedBytes)
+        }
+        val freedText = Formatters.formatBytes(outcome.freedBytes)
+        when {
+            outcome.succeeded > 0 && outcome.failures.isEmpty() && singleName != null -> showMessage(
+                text = "已永久删除 $singleName，释放 $freedText",
+                resourceId = R.string.msg_trash_purged,
+                args = listOf(singleName, freedText),
+            )
+            outcome.succeeded > 0 && outcome.failures.isEmpty() -> showMessage(
+                text = "已清空回收站，释放 $freedText",
+                resourceId = R.string.msg_trash_empty_done,
+                args = listOf(freedText),
+            )
+            outcome.succeeded > 0 -> showMessage(
+                text = "已永久删除 ${outcome.succeeded} 项，释放 $freedText，${outcome.failures.size} 项未处理",
+                resourceId = R.string.msg_trash_purge_partial,
+                args = listOf(outcome.succeeded, freedText, outcome.failures.size),
+            )
+            else -> {
+                val reason = outcome.failures.firstOrNull()?.reason
+                showTrashFailure(
+                    text = if (singleName != null) {
+                        "永久删除失败：${reason?.label ?: "未知错误"}"
+                    } else {
+                        "清空回收站失败：${reason?.label ?: "未知错误"}"
+                    },
+                    resourceId = if (singleName != null) R.string.msg_trash_purge_failed else R.string.msg_trash_empty_failed,
+                    reason = reason,
+                )
+            }
+        }
+    }
+
+    /** 缓存批次结果按条目 id 对齐；清理器没给逐项结果时按批次汇总推断，避免界面出现空结果。 */
+    private fun cacheResults(items: List<CleanupItem>, cleaned: CleanResult): List<CleanItemResult> {
+        val byId = cleaned.itemResults.associateBy { it.itemId }
+        val fallbackStatus = when {
+            cleaned.failures.isNotEmpty() && cleaned.removedItems == 0 -> CleanItemStatus.FAILED
+            cleaned.removedItems > 0 || cleaned.freedBytes > 0L -> CleanItemStatus.REMOVED
+            else -> CleanItemStatus.SKIPPED
+        }
+        val fallbackDetail = if (fallbackStatus == CleanItemStatus.FAILED) cleaned.failures.firstOrNull() else null
+        return items.map { item ->
+            byId[item.id] ?: CleanItemResult(
+                itemId = item.id,
+                name = item.name,
+                kind = item.kind,
+                status = fallbackStatus,
+                detail = fallbackDetail,
+            )
+        }
+    }
+
+    private fun failedResult(item: CleanupItem, detail: String): CleanItemResult = CleanItemResult(
+        itemId = item.id,
+        name = item.name,
+        kind = item.kind,
+        status = CleanItemStatus.FAILED,
+        detail = detail,
+    )
+
+    private fun showSelectedCleanupMessage(outcome: CleanupOutcome) {
+        val detail = outcome.itemResults.firstOrNull { it.status == CleanItemStatus.FAILED }?.detail
+        val freedText = Formatters.formatBytes(outcome.freedBytes)
+        val notHandled = outcome.failedCount + outcome.skippedCount
+        when {
+            outcome.handledCount == 0 && outcome.hasFailures -> {
+                if (detail == null) {
+                    showMessage(
+                        text = "清理失败：未知错误",
+                        isError = true,
+                        resourceId = R.string.msg_cleanup_failed_unknown,
+                    )
+                } else {
+                    showMessage(
+                        text = "清理失败：$detail",
+                        isError = true,
+                        resourceId = R.string.msg_cleanup_failed_reason,
+                        args = listOf(detail),
+                    )
+                }
+            }
+            outcome.handledCount == 0 -> showMessage(
+                text = "所选项目没有可清理的内容",
+                resourceId = R.string.msg_cleanup_selected_nothing,
+            )
+            notHandled > 0 -> showMessage(
+                text = "已处理 ${outcome.handledCount} 项，释放 $freedText，$notHandled 项未成功",
+                resourceId = R.string.msg_cleanup_selected_partial,
+                args = listOf(outcome.handledCount, freedText, notHandled),
+            )
+            outcome.freedBytes > 0L -> showMessage(
+                text = "已清理 ${outcome.handledCount} 项，实际释放 $freedText",
+                resourceId = R.string.msg_cleanup_selected_done,
+                args = listOf(outcome.handledCount, freedText),
+            )
+            else -> showMessage(
+                text = "已将 ${outcome.trashedCount} 项移入回收站，可随时恢复",
+                resourceId = R.string.msg_cleanup_selected_trashed,
+                args = listOf(outcome.trashedCount),
+            )
+        }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         val current = _state.value.settings
         if (current.themeMode == mode) return
@@ -512,7 +852,12 @@ class ManagerViewModel(
         val idle = !current.scan.scanning && !current.cleaning
         _state.update {
             if (idle) {
-                it.copy(settings = updated, scan = ScanState())
+                it.copy(
+                    settings = updated,
+                    scan = ScanState(),
+                    selectedCleanupIds = emptySet(),
+                    cleanupOutcome = null,
+                )
             } else {
                 it.copy(settings = updated)
             }
@@ -568,6 +913,7 @@ class ManagerViewModel(
         isError: Boolean = false,
         resourceId: Int? = null,
         args: List<Any> = emptyList(),
+        reasonResId: Int? = null,
     ) {
         messageSeq += 1
         _state.update {
@@ -578,9 +924,20 @@ class ManagerViewModel(
                     isError = isError,
                     resourceId = resourceId,
                     args = args,
+                    reasonResId = reasonResId,
                 ),
             )
         }
+    }
+
+    /** 回收站操作失败：正文保留中文兜底，界面按 [reasonResId] 追加本地化原因。 */
+    private fun showTrashFailure(text: String, resourceId: Int, reason: TrashFailureReason?) {
+        showMessage(
+            text = text,
+            isError = true,
+            resourceId = resourceId,
+            reasonResId = reason?.let(::trashFailureResId),
+        )
     }
 
     private fun showCleanupFailure(failures: List<String>) {
@@ -671,6 +1028,7 @@ class ManagerViewModel(
                     deviceStatusProvider = container.deviceStatusProvider,
                     cleanupHistoryStore = container.cleanupHistoryStore,
                     scanCacheStore = container.scanCacheStore,
+                    recycleBin = container.recycleBin,
                 )
             }
         }

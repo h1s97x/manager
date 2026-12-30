@@ -16,9 +16,13 @@ import com.zenkit.manager.domain.model.BatteryState
 import com.zenkit.manager.domain.model.BatteryStatus
 import com.zenkit.manager.domain.model.CacheSuggestion
 import com.zenkit.manager.domain.model.CategorySummary
+import com.zenkit.manager.domain.model.CleanItemResult
+import com.zenkit.manager.domain.model.CleanItemStatus
 import com.zenkit.manager.domain.model.CleanResult
 import com.zenkit.manager.domain.model.CleanupHistoryCodec
 import com.zenkit.manager.domain.model.CleanupHistoryStore
+import com.zenkit.manager.domain.model.CleanupItem
+import com.zenkit.manager.domain.model.CleanupItemKind
 import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.CleanupRecord
 import com.zenkit.manager.domain.model.DeviceOverview
@@ -29,12 +33,19 @@ import com.zenkit.manager.domain.model.InstalledAppInfo
 import com.zenkit.manager.domain.model.ManagerSettings
 import com.zenkit.manager.domain.model.ManagerSettingsStore
 import com.zenkit.manager.domain.model.MemoryStatus
+import com.zenkit.manager.domain.model.RecycleBin
 import com.zenkit.manager.domain.model.ScanCacheStore
 import com.zenkit.manager.domain.model.ScanLimits
 import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.StorageScanResult
 import com.zenkit.manager.domain.model.ThemeMode
+import com.zenkit.manager.domain.model.TrashActionResult
+import com.zenkit.manager.domain.model.TrashEntry
+import com.zenkit.manager.domain.model.TrashEntryKind
+import com.zenkit.manager.domain.model.TrashFailure
+import com.zenkit.manager.domain.model.TrashFailureReason
+import com.zenkit.manager.domain.model.TrashMoveResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
@@ -146,6 +157,7 @@ class ManagerViewModelTest {
         var deleteResult = CleanResult(removedItems = 1, freedBytes = 1024L)
         var cacheResult = CleanResult(removedItems = 2, freedBytes = 2048L)
         var emptyResult = CleanResult(removedItems = 1, freedBytes = 0L)
+        var cacheItemResults: List<CleanItemResult> = emptyList()
         var failure: Throwable? = null
         val deleted = mutableListOf<String>()
         var cacheCalls = 0
@@ -161,7 +173,7 @@ class ManagerViewModelTest {
             failure?.let { throw it }
             cacheCalls += 1
             cacheGate?.await()
-            return cacheResult
+            return cacheResult.copy(itemResults = cacheItemResults)
         }
         override suspend fun cleanEmptyDirs(rootPath: String, dirs: List<EmptyDirSuggestion>): CleanResult {
             failure?.let { throw it }
@@ -183,6 +195,56 @@ class ManagerViewModelTest {
             gate?.await()
             failure?.let { throw it }
             return result
+        }
+    }
+
+    private class FakeRecycleBin(initial: List<TrashEntry> = emptyList()) : RecycleBin {
+        val entriesList = initial.toMutableList()
+        val moved = mutableListOf<CleanupItem>()
+        var entriesCalls = 0
+        var moveFailure: TrashFailureReason? = null
+        var moveThrow: Throwable? = null
+        var entriesFailure: Throwable? = null
+        var restoreResult: TrashActionResult? = null
+        var purgeResult: TrashActionResult? = null
+        private var idSeq = 0
+
+        override suspend fun entries(): List<TrashEntry> {
+            entriesCalls += 1
+            entriesFailure?.let { throw it }
+            return entriesList.toList()
+        }
+
+        override suspend fun moveToTrash(rootPath: String, item: CleanupItem): TrashMoveResult {
+            moved += item
+            moveThrow?.let { throw it }
+            moveFailure?.let { return TrashMoveResult(failureReason = it) }
+            val entry = TrashEntry(
+                id = "t${++idSeq}",
+                kind = if (item.kind == CleanupItemKind.FILE) TrashEntryKind.FILE else TrashEntryKind.DIRECTORY,
+                originalPath = item.path,
+                rootPath = rootPath,
+                name = item.name,
+                sizeBytes = item.sizeBytes,
+                fileCount = item.fileCount,
+                deletedAtMillis = 1_700_000_000_000L,
+            )
+            entriesList.add(0, entry)
+            return TrashMoveResult(entry = entry)
+        }
+
+        override suspend fun restore(entry: TrashEntry): TrashActionResult {
+            restoreResult?.let { return it }
+            entriesList.removeAll { it.id == entry.id }
+            return TrashActionResult(succeeded = 1)
+        }
+
+        override suspend fun purge(entries: List<TrashEntry>): TrashActionResult {
+            purgeResult?.let { return it }
+            val ids = entries.map { it.id }.toSet()
+            val freed = entries.sumOf { it.sizeBytes }
+            entriesList.removeAll { it.id in ids }
+            return TrashActionResult(succeeded = entries.size, freedBytes = freed)
         }
     }
 
@@ -272,6 +334,7 @@ class ManagerViewModelTest {
         val device: FakeDevice,
         val history: FakeCleanupHistoryStore,
         val cache: FakeScanCacheStore,
+        val bin: FakeRecycleBin,
     )
 
     private fun fixture(
@@ -285,6 +348,7 @@ class ManagerViewModelTest {
         exact: Boolean = true,
         initialHistory: List<CleanupRecord> = emptyList(),
         initialCached: StorageScanResult? = null,
+        initialTrash: List<TrashEntry> = emptyList(),
         failCacheLoad: Boolean = false,
         cacheLoadGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
         now: Long = 1_700_000_500_000L,
@@ -297,6 +361,7 @@ class ManagerViewModelTest {
         val device = FakeDevice(overview)
         val history = FakeCleanupHistoryStore(initialHistory)
         val cache = FakeScanCacheStore(initialCached, cacheLoadGate).apply { failLoad = failCacheLoad }
+        val bin = FakeRecycleBin(initialTrash)
         val vm = ManagerViewModel(
             settingsStore = settings,
             storageAccess = access,
@@ -306,11 +371,12 @@ class ManagerViewModelTest {
             deviceStatusProvider = device,
             cleanupHistoryStore = history,
             scanCacheStore = cache,
+            recycleBin = bin,
             clock = { now },
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
-        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history, cache)
+        return Fixture(vm, settings, access, scanner, cleaner, apps, device, history, cache, bin)
     }
 
     @Test
@@ -626,6 +692,7 @@ class ManagerViewModelTest {
             deviceStatusProvider = FakeDevice(overview),
             cleanupHistoryStore = FakeCleanupHistoryStore(),
             scanCacheStore = FakeScanCacheStore(),
+            recycleBin = FakeRecycleBin(),
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
@@ -647,6 +714,7 @@ class ManagerViewModelTest {
             deviceStatusProvider = FakeDevice(overview),
             cleanupHistoryStore = history.apply { failLoad = true },
             scanCacheStore = FakeScanCacheStore(),
+            recycleBin = FakeRecycleBin(),
             scope = CoroutineScope(Dispatchers.Unconfined),
             ownsScope = false,
         )
@@ -1504,5 +1572,378 @@ class ManagerViewModelTest {
         f.scanner.failure = null
         f.viewModel.startScan()
         assertNull(f.viewModel.state.value.scan.errorResId)
+    }
+
+    private fun trashEntry(
+        id: String,
+        name: String,
+        sizeBytes: Long = 2048L,
+    ) = TrashEntry(
+        id = id,
+        kind = TrashEntryKind.FILE,
+        originalPath = "/storage/emulated/0/Download/$name",
+        rootPath = "/storage/emulated/0",
+        name = name,
+        sizeBytes = sizeBytes,
+        fileCount = 1,
+        deletedAtMillis = 1_700_000_000_000L,
+    )
+
+    @Test
+    fun trashEntriesAreLoadedOnInitWithoutMessages() {
+        val entry = trashEntry("t1", "a.bin")
+        val f = fixture(initialTrash = listOf(entry))
+        val state = f.viewModel.state.value
+        assertEquals(listOf(entry), state.trashEntries)
+        assertEquals(1, state.trashCount)
+        assertEquals(2048L, state.trashBytes)
+        assertNull(state.message)
+    }
+
+    @Test
+    fun trashLoadFailureKeepsEmptyListWithoutMessages() {
+        val f = fixture(initialTrash = listOf(trashEntry("t1", "a.bin")))
+        f.bin.entriesFailure = IllegalStateException("读取失败")
+        f.viewModel.refreshTrash()
+        assertTrue(f.viewModel.state.value.trashEntries.isEmpty())
+        assertNull(f.viewModel.state.value.message)
+    }
+
+    @Test
+    fun cleanupSelectionTogglesSelectsByKindAndPrunesAfterRescan() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        val items = f.viewModel.state.value.cleanupItems
+        val fileId = items.first { it.kind == CleanupItemKind.FILE }.id
+        val emptyId = items.first { it.kind == CleanupItemKind.EMPTY_DIR }.id
+        val cacheId = items.first { it.kind == CleanupItemKind.CACHE_DIR }.id
+
+        f.viewModel.toggleCleanupSelection(fileId)
+        f.viewModel.toggleCleanupSelection(emptyId)
+        assertEquals(setOf(fileId, emptyId), f.viewModel.state.value.selectedCleanupIds)
+        assertEquals(2, f.viewModel.state.value.selectedItems.size)
+
+        f.viewModel.toggleCleanupSelection(emptyId)
+        assertEquals(setOf(fileId), f.viewModel.state.value.selectedCleanupIds)
+
+        f.viewModel.selectAllCleanupItems(CleanupItemKind.CACHE_DIR)
+        assertEquals(setOf(fileId, cacheId), f.viewModel.state.value.selectedCleanupIds)
+
+        f.viewModel.selectAllCleanupItems()
+        assertEquals(setOf(fileId, cacheId, emptyId), f.viewModel.state.value.selectedCleanupIds)
+
+        // 重扫后空文件夹已不存在，勾选应自动丢弃。
+        f.scanner.result = sampleScan.copy(emptyDirs = emptyList())
+        f.viewModel.startScan()
+        assertEquals(setOf(fileId, cacheId), f.viewModel.state.value.selectedCleanupIds)
+
+        f.viewModel.clearCleanupSelection()
+        assertTrue(f.viewModel.state.value.selectedCleanupIds.isEmpty())
+    }
+
+    @Test
+    fun selectedCleanupCleansCacheAndMovesReversibleItemsToTrash() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, now = 1_700_000_500_000L)
+        f.viewModel.startScan()
+        f.viewModel.selectAllCleanupItems()
+        val scansBefore = f.scanner.calls
+
+        f.viewModel.runSelectedCleanup()
+
+        val state = f.viewModel.state.value
+        val outcome = assertNotNull(state.cleanupOutcome)
+        assertEquals(3, outcome.totalCount)
+        assertEquals(1, outcome.removedCount)
+        assertEquals(2, outcome.trashedCount)
+        assertEquals(0, outcome.failedCount)
+        assertEquals(2048L, outcome.freedBytes)
+        assertEquals(1, f.cleaner.cacheCalls)
+        assertEquals(2, f.bin.moved.size)
+        assertTrue(f.bin.moved.none { it.kind == CleanupItemKind.CACHE_DIR })
+        assertTrue(state.selectedCleanupIds.isEmpty())
+        assertEquals(2, state.trashEntries.size)
+        assertEquals(CleanupKind.MIXED, state.cleanupHistory.first().kind)
+        assertEquals(3, state.cleanupHistory.first().removedItems)
+        assertEquals(2048L, state.cleanupHistory.first().freedBytes)
+        val message = state.message!!
+        assertEquals(R.string.msg_cleanup_selected_done, message.resourceId)
+        assertEquals(listOf<Any>(3, Formatters.formatBytes(2048L)), message.args)
+        assertFalse(message.isError)
+        assertEquals(scansBefore + 1, f.scanner.calls)
+    }
+
+    @Test
+    fun selectedCleanupReportsPerItemFailuresAndKeepsOutcome() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        val fileId = f.viewModel.state.value.cleanupItems.first { it.kind == CleanupItemKind.FILE }.id
+        f.viewModel.toggleCleanupSelection(fileId)
+        f.bin.moveFailure = TrashFailureReason.PROTECTED_PATH
+
+        f.viewModel.runSelectedCleanup()
+
+        val state = f.viewModel.state.value
+        val outcome = assertNotNull(state.cleanupOutcome)
+        assertEquals(1, outcome.totalCount)
+        assertEquals(0, outcome.handledCount)
+        assertEquals(1, outcome.failedCount)
+        assertTrue(outcome.hasFailures)
+        assertEquals(TrashFailureReason.PROTECTED_PATH, outcome.itemResults.single().failureReason)
+        assertEquals(TrashFailureReason.PROTECTED_PATH.label, outcome.itemResults.single().detail)
+        assertEquals(0L, outcome.freedBytes)
+        assertTrue(state.cleanupHistory.isEmpty())
+        assertEquals(0, f.cleaner.cacheCalls)
+        val message = state.message!!
+        assertTrue(message.isError)
+        assertEquals(R.string.msg_cleanup_failed_reason, message.resourceId)
+        assertEquals(listOf<Any>(TrashFailureReason.PROTECTED_PATH.label), message.args)
+    }
+
+    @Test
+    fun selectedCleanupReportsPartialResultWhenSomeItemsFail() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.selectAllCleanupItems()
+        f.bin.moveFailure = TrashFailureReason.MOVE_FAILED
+
+        f.viewModel.runSelectedCleanup()
+
+        val outcome = assertNotNull(f.viewModel.state.value.cleanupOutcome)
+        assertEquals(1, outcome.removedCount)
+        assertEquals(0, outcome.trashedCount)
+        assertEquals(2, outcome.failedCount)
+        assertEquals(2048L, outcome.freedBytes)
+        val message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_cleanup_selected_partial, message.resourceId)
+        assertEquals(listOf<Any>(1, Formatters.formatBytes(2048L), 2), message.args)
+    }
+
+    @Test
+    fun selectedCleanupUsesPerItemResultsFromCleaner() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        val cacheItem = f.viewModel.state.value.cleanupItems.first { it.kind == CleanupItemKind.CACHE_DIR }
+        f.viewModel.toggleCleanupSelection(cacheItem.id)
+        f.cleaner.cacheResult = CleanResult(0, 0L)
+        f.cleaner.cacheItemResults = listOf(
+            CleanItemResult(
+                itemId = cacheItem.id,
+                name = cacheItem.name,
+                kind = CleanupItemKind.CACHE_DIR,
+                status = CleanItemStatus.SKIPPED,
+            ),
+        )
+
+        f.viewModel.runSelectedCleanup()
+
+        val outcome = assertNotNull(f.viewModel.state.value.cleanupOutcome)
+        assertEquals(1, outcome.skippedCount)
+        assertEquals(0, outcome.handledCount)
+        assertEquals(R.string.msg_cleanup_selected_nothing, f.viewModel.state.value.message?.resourceId)
+    }
+
+    @Test
+    fun selectedCleanupWithoutSelectionShowsHintAndDoesNothing() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.runSelectedCleanup()
+        val message = f.viewModel.state.value.message!!
+        assertTrue(message.isError)
+        assertEquals(R.string.msg_selection_empty, message.resourceId)
+        assertEquals(0, f.cleaner.cacheCalls)
+        assertTrue(f.bin.moved.isEmpty())
+        assertNull(f.viewModel.state.value.cleanupOutcome)
+        assertFalse(f.viewModel.state.value.cleaning)
+    }
+
+    @Test
+    fun selectedCleanupIsIgnoredWhileScanning() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.selectAllCleanupItems()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.scanner.gate = gate
+        f.viewModel.startScan()
+        assertTrue(f.viewModel.state.value.scan.scanning)
+
+        f.viewModel.runSelectedCleanup()
+
+        assertEquals(0, f.cleaner.cacheCalls)
+        assertTrue(f.bin.moved.isEmpty())
+        assertNull(f.viewModel.state.value.cleanupOutcome)
+        gate.complete(Unit)
+    }
+
+    @Test
+    fun dismissCleanupOutcomeAndScanModeResetClearSelection() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.selectAllCleanupItems()
+        f.viewModel.runSelectedCleanup()
+        assertNotNull(f.viewModel.state.value.cleanupOutcome)
+
+        f.viewModel.dismissCleanupOutcome()
+        assertNull(f.viewModel.state.value.cleanupOutcome)
+
+        f.viewModel.selectAllCleanupItems()
+        f.viewModel.setScanMode(ScanMode.STANDARD)
+        val state = f.viewModel.state.value
+        assertTrue(state.selectedCleanupIds.isEmpty())
+        assertNull(state.cleanupOutcome)
+    }
+
+    @Test
+    fun moveFileToTrashClosesDetailRecordsHistoryAndRefreshesTrash() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.openRoute(ManagerRoute.FileDetail(sampleFile))
+
+        f.viewModel.moveFileToTrash(sampleFile)
+
+        val state = f.viewModel.state.value
+        assertNull(state.route)
+        assertEquals(1, f.bin.moved.size)
+        assertEquals(sampleFile.path, f.bin.moved.single().path)
+        assertEquals(1, state.trashEntries.size)
+        assertEquals(CleanupKind.TRASH_MOVE, state.cleanupHistory.first().kind)
+        assertEquals(1, state.cleanupHistory.first().removedItems)
+        assertEquals(0L, state.cleanupHistory.first().freedBytes)
+        val message = state.message!!
+        assertEquals(R.string.msg_trash_moved, message.resourceId)
+        assertEquals(listOf<Any>("big.zip"), message.args)
+        assertTrue(f.cleaner.deleted.isEmpty())
+    }
+
+    @Test
+    fun moveFileToTrashFailureCarriesLocalizedReason() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.startScan()
+        f.viewModel.openRoute(ManagerRoute.FileDetail(sampleFile))
+        f.bin.moveFailure = TrashFailureReason.SYMLINK
+
+        f.viewModel.moveFileToTrash(sampleFile)
+
+        val state = f.viewModel.state.value
+        assertEquals(ManagerRoute.FileDetail(sampleFile), state.route)
+        assertTrue(state.cleanupHistory.isEmpty())
+        val message = state.message!!
+        assertTrue(message.isError)
+        assertEquals(R.string.msg_trash_move_failed, message.resourceId)
+        assertEquals(R.string.trash_fail_symlink, message.reasonResId)
+        assertTrue(message.text.contains(TrashFailureReason.SYMLINK.label))
+    }
+
+    @Test
+    fun restoreTrashEntryRemovesItFromListAndRescans() {
+        val entry = trashEntry("t1", "a.bin")
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialTrash = listOf(entry))
+        val scansBefore = f.scanner.calls
+
+        f.viewModel.restoreTrashEntry(entry)
+
+        val state = f.viewModel.state.value
+        assertTrue(state.trashEntries.isEmpty())
+        assertFalse(state.trashBusy)
+        assertTrue(state.cleanupHistory.isEmpty())
+        val message = state.message!!
+        assertEquals(R.string.msg_trash_restore_done, message.resourceId)
+        assertEquals(listOf<Any>("a.bin"), message.args)
+        assertEquals(scansBefore + 1, f.scanner.calls)
+    }
+
+    @Test
+    fun restoreTrashEntryFailureCarriesLocalizedReason() {
+        val entry = trashEntry("t1", "a.bin")
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialTrash = listOf(entry))
+        f.bin.restoreResult = TrashActionResult(
+            failures = listOf(TrashFailure(entry.id, entry.name, TrashFailureReason.ORIGINAL_EXISTS)),
+        )
+
+        f.viewModel.restoreTrashEntry(entry)
+
+        val message = f.viewModel.state.value.message!!
+        assertTrue(message.isError)
+        assertEquals(R.string.msg_trash_restore_failed, message.resourceId)
+        assertEquals(R.string.trash_fail_original_exists, message.reasonResId)
+        assertEquals(listOf(entry), f.viewModel.state.value.trashEntries)
+    }
+
+    @Test
+    fun purgeTrashEntryDeletesSingleEntryAndRecordsHistory() {
+        val entry = trashEntry("t1", "a.bin", 512L)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialTrash = listOf(entry))
+
+        f.viewModel.purgeTrashEntry(entry)
+
+        val state = f.viewModel.state.value
+        assertTrue(state.trashEntries.isEmpty())
+        assertEquals(CleanupKind.TRASH_PURGE, state.cleanupHistory.first().kind)
+        assertEquals(512L, state.cleanupHistory.first().freedBytes)
+        val message = state.message!!
+        assertEquals(R.string.msg_trash_purged, message.resourceId)
+        assertEquals(listOf<Any>("a.bin", Formatters.formatBytes(512L)), message.args)
+    }
+
+    @Test
+    fun emptyTrashPurgesEverythingAndRecordsFreedBytes() {
+        val first = trashEntry("t1", "a.bin", 1024L)
+        val second = trashEntry("t2", "b.bin", 2048L)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialTrash = listOf(first, second))
+
+        f.viewModel.emptyTrash()
+
+        val state = f.viewModel.state.value
+        assertTrue(state.trashEntries.isEmpty())
+        assertFalse(state.trashBusy)
+        assertEquals(CleanupKind.TRASH_PURGE, state.cleanupHistory.first().kind)
+        assertEquals(2, state.cleanupHistory.first().removedItems)
+        assertEquals(3072L, state.cleanupHistory.first().freedBytes)
+        val message = state.message!!
+        assertEquals(R.string.msg_trash_empty_done, message.resourceId)
+        assertEquals(listOf<Any>(Formatters.formatBytes(3072L)), message.args)
+    }
+
+    @Test
+    fun emptyTrashFailureCarriesLocalizedReasonAndKeepsEntries() {
+        val entry = trashEntry("t1", "a.bin")
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialTrash = listOf(entry))
+        f.bin.purgeResult = TrashActionResult(
+            failures = listOf(TrashFailure(entry.id, entry.name, TrashFailureReason.PURGE_FAILED)),
+        )
+
+        f.viewModel.emptyTrash()
+
+        val state = f.viewModel.state.value
+        assertTrue(state.cleanupHistory.isEmpty())
+        val message = state.message!!
+        assertTrue(message.isError)
+        assertEquals(R.string.msg_trash_empty_failed, message.resourceId)
+        assertEquals(R.string.trash_fail_purge, message.reasonResId)
+    }
+
+    @Test
+    fun emptyTrashReportsPartialResultWhenSomeEntriesCannotBeDeleted() {
+        val first = trashEntry("t1", "a.bin", 1024L)
+        val second = trashEntry("t2", "b.bin", 2048L)
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES, initialTrash = listOf(first, second))
+        f.bin.purgeResult = TrashActionResult(
+            succeeded = 1,
+            freedBytes = 1024L,
+            failures = listOf(TrashFailure(second.id, second.name, TrashFailureReason.PURGE_FAILED)),
+        )
+
+        f.viewModel.emptyTrash()
+
+        val message = f.viewModel.state.value.message!!
+        assertEquals(R.string.msg_trash_purge_partial, message.resourceId)
+        assertEquals(listOf<Any>(1, Formatters.formatBytes(1024L), 1), message.args)
+    }
+
+    @Test
+    fun emptyTrashDoesNothingWhenTrashIsEmpty() {
+        val f = fixture(initialMode = StorageAccessMode.ALL_FILES)
+        f.viewModel.emptyTrash()
+        assertNull(f.viewModel.state.value.message)
+        assertFalse(f.viewModel.state.value.trashBusy)
     }
 }

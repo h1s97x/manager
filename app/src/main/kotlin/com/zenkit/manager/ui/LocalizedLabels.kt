@@ -12,6 +12,7 @@ import com.zenkit.manager.domain.model.CleanupKind
 import com.zenkit.manager.domain.model.ScanMode
 import com.zenkit.manager.domain.model.StorageCategory
 import com.zenkit.manager.domain.model.ThemeMode
+import com.zenkit.manager.domain.model.TrashFailureReason
 
 @Composable
 fun tabLabel(tab: ManagerTab): String = stringResource(
@@ -75,6 +76,28 @@ fun cleanupKindLabel(kind: CleanupKind): String = stringResource(
         CleanupKind.MIXED -> R.string.cleanup_kind_mixed
     },
 )
+
+/** 回收站失败原因对应的资源 id；非 Composable，供 ViewModel 写入消息后由界面本地化。 */
+fun trashFailureResId(reason: TrashFailureReason): Int = when (reason) {
+    TrashFailureReason.TRASH_UNAVAILABLE -> R.string.trash_fail_unavailable
+    TrashFailureReason.INVALID_PATH -> R.string.trash_fail_invalid_path
+    TrashFailureReason.PROTECTED_PATH -> R.string.trash_fail_protected
+    TrashFailureReason.INSIDE_TRASH -> R.string.trash_fail_inside_trash
+    TrashFailureReason.SYMLINK -> R.string.trash_fail_symlink
+    TrashFailureReason.MISSING -> R.string.trash_fail_missing
+    TrashFailureReason.WRONG_TYPE -> R.string.trash_fail_wrong_type
+    TrashFailureReason.NOT_EMPTY -> R.string.trash_fail_not_empty
+    TrashFailureReason.UNSUPPORTED_KIND -> R.string.trash_fail_unsupported
+    TrashFailureReason.MOVE_FAILED -> R.string.trash_fail_move
+    TrashFailureReason.ORIGINAL_EXISTS -> R.string.trash_fail_original_exists
+    TrashFailureReason.RESTORE_FAILED -> R.string.trash_fail_restore
+    TrashFailureReason.PURGE_FAILED -> R.string.trash_fail_purge
+    TrashFailureReason.MANIFEST_FAILED -> R.string.trash_fail_manifest
+    TrashFailureReason.UNREADABLE -> R.string.trash_fail_unreadable
+}
+
+@Composable
+fun trashFailureLabel(reason: TrashFailureReason): String = stringResource(trashFailureResId(reason))
 
 @Composable
 fun themeModeLabel(mode: ThemeMode): String = stringResource(

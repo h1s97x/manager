@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zenkit.manager.R
 import com.zenkit.manager.domain.model.ThemeMode
 import com.zenkit.manager.ui.screen.AppDetailScreen
 import com.zenkit.manager.ui.screen.AppsScreen
@@ -86,7 +87,13 @@ fun ManagerApp(viewModel: ManagerViewModel) {
         val messageText = message?.let { current ->
             val resourceId = current.resourceId
             if (resourceId != null) {
-                stringResource(resourceId, *current.args.toTypedArray())
+                val base = stringResource(resourceId, *current.args.toTypedArray())
+                val reasonResId = current.reasonResId
+                if (reasonResId != null) {
+                    base + stringResource(R.string.msg_reason_suffix, stringResource(reasonResId))
+                } else {
+                    base
+                }
             } else {
                 current.text
             }
