@@ -1,5 +1,13 @@
 # TODO
 
+## CI 与覆盖率铺设（0.0.5 迭代）
+
+- [x] `.cnb.yml`：`main.push` 的 `build-and-test` 增加 `:app:koverXmlReportDebug` 与 `:app:koverVerifyDebug`；`pull_request` 改为 `pull-request-check`，同样运行单测、构建、ktlint 与覆盖率门禁，不引用密钥、不同步 GitHub；移除骨架校验占位作业；`sync-to-github` 仍只在 `main.push` 执行
+- [x] Kover 门槛：`app/build.gradle.kts` 为 `debug` 变体配置 `verify` 规则 `minBound(24)`（当前行覆盖率 28.81%，留约 4.8 个百分点余量）；Kover 插件沿用已有 0.9.11，未新增运行时依赖
+- [x] 文档：README 新增「CI 与覆盖率」章节，`docs/ENGINEERING.md` 更新 CI 作业、本地基线与覆盖率基线，CHANGELOG 新增 0.0.5 条目
+- [x] 本地验证：`testDebugUnitTest` 290 项通过、`assembleDebug` 成功、`ktlintCheck` 通过、`koverXmlReportDebug` 与 `koverVerifyDebug` 通过；`aapt2 dump permissions` 无 `INTERNET`，`aapt2 dump badging` 核对 `versionCode=5`、`versionName=0.0.5`
+- [ ] CNB 端流水线实测：推送后在 CNB 查看 `build-and-test`、`sync-to-github` 运行结果，并在 PR 上确认 `pull-request-check` 通过（本轮仅本地验证等价命令）
+
 ## 安装包建议、重复文件与忽略名单（0.0.4 迭代）
 
 - [x] 安装包清理建议：`CleanupPlanner` 把扫描结果中的安装包文件（APK / APKS / XAPK / AAB）作为可回退文件建议列入清理建议，判定原因 `INSTALL_PACKAGE`；已在缓存目录内或已作为大文件列出的不重复生成；5 种语言补齐判定原因文案
@@ -89,6 +97,7 @@
 - 安装包建议只覆盖扫描结果中的安装包文件（APK / APKS / XAPK / AAB），已作为大文件列出或位于缓存目录内的不重复生成；应用私有目录里的已安装应用安装包无法读取。
 - 重复文件查找需要手动触发，只比对扫描结果中非空且大小相同（至少两份）的文件，候选最多取体积最大的 2000 个，按 64 KB 缓冲流式计算 SHA-256；结果只保存在内存中，重新扫描后清空；不自动删除文件。
 - 清理忽略名单只保存在本机 SharedPreferences（最多 200 条、单条最长 512 字符），按路径前缀生效；忽略只隐藏清理建议，不影响分类统计、大文件列表与重复文件查找。
+- CI 的 PR 作业与 Kover 覆盖率门槛本轮仅在本地以等价命令验证，CNB 端实际流水线运行结果需推送后在 CNB 查看。
 - 应用精确大小依赖「使用情况访问」授权；未授权时退化为安装包体积估算并在界面标注「安装包估算」。
 - 回收站只接收存储卷内的普通文件与空文件夹；回收站目录固定在主存储根目录 `.zenkit-trash/`，外置存储卡文件移入 / 恢复为跨卷复制（大文件耗时更长且需目标卷有足够空间）；移入回收站不释放空间，需在回收站内永久删除后才释放；清单保存在应用私有目录，卸载应用后清单丢失，但 `.zenkit-trash/` 内以「id-原文件名」保存的文件仍可手动找回。
 - 缓存目录清理与「永久删除」不可恢复；文件详情页默认提供「移入回收站」可回退；卸载应用与打开应用详情通过系统页面完成，系统应用不可直接卸载。

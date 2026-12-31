@@ -4,6 +4,18 @@ All notable changes to Manager will be documented in this file.
 
 The format is based on Keep a Changelog.
 
+## [0.0.5] - 2027-01-01
+
+### Added
+
+- CI 覆盖率门禁与 PR 流水线：`.cnb.yml` 的 `main.push` 作业 `build-and-test` 在 `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:ktlintCheck` 基础上增加 `:app:koverXmlReportDebug`、`:app:koverVerifyDebug`；`pull_request` 由占位脚手架校验改为 `pull-request-check`，使用同一构建镜像与 Gradle 缓存运行同样的五项任务，不引用密钥仓库、不同步 GitHub；移除两项已无必要的骨架校验占位作业；`sync-to-github` 仍只在 `main.push` 执行。
+- Kover 最低覆盖率门槛：`app/build.gradle.kts` 为 `debug` 变体新增 Kover `verify` 规则 `minBound(24)`（行覆盖率不低于 24%），按当前行覆盖率 28.81%（2057 / 7139）留出约 4.8 个百分点余量，低于门槛时 `koverVerifyDebug` 失败并阻断流水线；Kover 插件沿用已有 `0.9.11`（Apache-2.0），未新增运行时依赖。
+- 文档：README 新增「CI 与覆盖率」章节（流水线作业、覆盖率基线、门槛与本地命令），`docs/ENGINEERING.md` 同步 CI 作业、本地基线、覆盖率门槛与统计说明，TODO 新增 0.0.5 迭代清单。
+
+### 说明
+
+- 验证状态：`:app:testDebugUnitTest` 全部 290 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功，`:app:ktlintCheck` 通过，`:app:koverXmlReportDebug` 生成报告、`:app:koverVerifyDebug` 通过 24% 行覆盖率门槛；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对版本号。本轮未改动业务代码与依赖，未在 CNB 端实际触发流水线，仅本地验证等价命令。
+
 ## [0.0.4] - 2026-12-31
 
 ### 变更

@@ -1,59 +1,64 @@
 # 工程化基线（Manager）
 
-更新于 2026-12-30。记录本仓 CI、测试、覆盖率与静态检查的现状，作为后续趋势对比的基线。
+更新于 2027-01-01。记录本仓 CI、测试、覆盖率与静态检查的现状，作为后续趋势对比的基线。
 
 构建环境：Gradle `9.8.2`、AGP `9.4.1`、Kotlin `2.4.21`、JVM `17`。
 
 ## CI（CNB）
 
-`.cnb.yml` 在 `main.push` 下沿用原有作业，并包含 `build-and-test` 与 `sync-to-github` 流水线。
+`.cnb.yml` 在 `main.push` 下包含 `build-and-test` 与 `sync-to-github`，在 `main.pull_request` 下包含 `pull-request-check`：
 
+- `main.push`：`build-and-test` 运行单测、构建 debug APK、ktlint 检查、Kover XML 报告与覆盖率门槛验证；全部通过后由 `sync-to-github` 同步到 GitHub 同名仓库（`h1s97x/manager`）。
+- `main.pull_request`：PR 创建、重新打开或源分支推送时触发 `pull-request-check`，运行同样的单测、构建、ktlint 与覆盖率检查；不引用密钥仓库、不同步 GitHub。
+- 此前用于占位的 `manager-skeleton-check`（push）与 `manager-pr-skeleton-check`（PR）两项脚手架校验作业已由真实构建作业取代并移除。
 - 构建环境：`ci/android.Dockerfile`（`eclipse-temurin:17-jdk-jammy` + Android cmdline-tools + `platforms;android-36`、`build-tools;36.0.0`、`platform-tools`），由 CNB 的 `docker.build` 构建并缓存。
 - 公共库：通过 JitPack 坐标 `com.github.h1s97x:common:v0.1.0` 解析（`settings.gradle.kts` 中 JitPack 仓库置于首位且仅匹配该 group，腾讯镜像排除该 group），流水线不克隆 `zenkit-common`。本地如需源码联调，仍可通过 `-PzenkitCommonPath=<zenkit-common 目录>` 走 composite build。
-- 命令：
+- 命令（`build-and-test` 与 `pull-request-check` 相同）：
 
   ```bash
   chmod +x ./gradlew
   ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck \
+    :app:koverXmlReportDebug :app:koverVerifyDebug \
     --no-daemon --console=plain
   ```
 
 - Gradle 缓存：声明 `gradle:/root/.gradle:copy-on-write` 数据卷。
 
-## 本地基线（2026-12-30）
+## 本地基线（2027-01-01）
 
-- `:app:testDebugUnitTest`：14 个测试类、162 项单元测试全部通过（0 失败 / 0 错误 / 0 跳过）。
-- `:app:assembleDebug`：构建成功，产物 `app/build/outputs/apk/debug/app-debug.apk`。
+- `:app:testDebugUnitTest`：24 个测试类、290 项单元测试全部通过（0 失败 / 0 错误 / 0 跳过）。
+- `:app:assembleDebug`：构建成功，产物 `app/build/outputs/apk/debug/app-debug.apk`（0.0.5，11,412,565 字节）。
 - `:app:ktlintCheck`：主源码、单测源码与 Kotlin 脚本均通过，0 项告警。
-- 本地命令：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck`（未运行 `gradlew --stop`）。
+- `:app:koverVerifyDebug`：通过行覆盖率不低于 24% 的门槛校验。
+- 本地命令：`./gradlew :app:testDebugUnitTest :app:assembleDebug :app:ktlintCheck :app:koverXmlReportDebug :app:koverVerifyDebug`（本地源码联调追加 `-PzenkitCommonPath=<zenkit-common 目录>`；未运行 `gradlew --stop`）。
 
 ## 覆盖率（Kover）
 
-- 已接入 Kover Gradle 插件 `0.9.11`（`org.jetbrains.kotlinx.kover`）：版本写在 `gradle/libs.versions.toml`，根 `build.gradle.kts` 声明 `apply false`，`app/build.gradle.kts` 应用插件。
-- 首次解析需要联网，之后可复用 Gradle 缓存；已验证与当前 Gradle `9.8.2` / Kotlin `2.4.21` / AGP `9.4.1` 兼容。
+- 已接入 Kover Gradle 插件 `0.9.11`（`org.jetbrains.kotlinx.kover`，Apache-2.0）：版本写在 `gradle/libs.versions.toml`，根 `build.gradle.kts` 声明 `apply false`，`app/build.gradle.kts` 应用插件；未新增运行时依赖。
+- 最低门槛：`app/build.gradle.kts` 中为 `debug` 变体配置 Kover `verify` 规则 `minBound(24)`（默认 `CoverageUnit.LINE`、`AggregationType.COVERED_PERCENTAGE`），即 `:app` debug 变体行覆盖率不得低于 24%；低于门槛时 `:app:koverVerifyDebug` 失败。该任务已纳入 CNB 的 `main.push` 与 `main.pull_request` 流水线。
 - 生成报告：
 
   ```bash
   ./gradlew :app:koverHtmlReportDebug :app:koverXmlReportDebug
   ```
 
-  报告位置：`app/build/reports/kover/htmlDebug/index.html`、`app/build/reports/kover/reportDebug.xml`。报告任务会自动触发该构建变体的单元测试。
-- 基线（2026-12-30，`:app` debug 变体，162 项 JVM 单元测试）：
+  报告位置：`app/build/reports/kover/htmlDebug/index.html`、`app/build/reports/kover/reportDebug.xml`（JaCoCo 兼容格式）。报告与验证任务会自动触发该构建变体的单元测试。
+- 基线（2027-01-01，`:app` debug 变体，24 个测试类 290 项 JVM 单元测试）：
 
   | 指标 | 已覆盖 / 总数 | 覆盖率 |
   | --- | --- | --- |
-  | 行（LINE） | 859 / 4980 | 17.25% |
-  | 指令（INSTRUCTION） | 8126 / 46748 | 17.38% |
-  | 分支（BRANCH） | 502 / 2300 | 21.83% |
-  | 方法（METHOD） | 172 / 515 | 33.40% |
-  | 类（CLASS） | 61 / 114 | 53.51% |
+  | 行（LINE） | 2057 / 7139 | 28.81% |
+  | 指令（INSTRUCTION） | 17236 / 67359 | 25.59% |
+  | 分支（BRANCH） | 1131 / 3471 | 32.58% |
+  | 方法（METHOD） | 352 / 750 | 46.93% |
+  | 类（CLASS） | 108 / 165 | 65.45% |
 
-- 说明：当前只统计本地 JVM 单元测试（不含 `androidTest` / 真机插桩测试），统计范围包含 Compose UI、生成的 `BuildConfig` 等；本基线用于后续趋势对比，暂未配置 `koverVerify` 门禁阈值。
+- 说明：当前只统计本地 JVM 单元测试（不含 `androidTest` / 真机插桩测试），统计范围包含 Compose UI、依赖 `Context` / `SharedPreferences` 的持久化与系统扫描 / 清理 / 应用列表实现及 `BuildConfig` 等。行覆盖率门槛 24% 按当前 28.81% 基线设置，留出约 4.8 个百分点波动余量，用于防止覆盖率回退。各包行覆盖率：`domain.model` 98.8%（853 / 863）、`domain` 94.4%（204 / 216）、`ui` 71.2%（772 / 1084）、`data` 24.2%（172 / 711）、`ui.theme` 5.1%（33 / 643）、`ui.screen` 0.7%（23 / 3110）、`ui.components` 0%（0 / 493）、根包（`AppContainer` / `BuildConfig` 等）0%（0 / 19）；未覆盖行主要集中在 Compose 界面、依赖 `Context` / `SharedPreferences` / `ContentResolver` 的存储与清理实现及生成代码，纯 JVM 单测无法触达；如需继续提升需引入 Robolectric 或仪器化测试。
 
 ## 静态检查（ktlint）
 
 - 已接入 ktlint Gradle 插件 `15.0.1`（`org.jlleitschuh.gradle.ktlint`，使用插件默认 ktlint `1.5.0`）：版本写在 `gradle/libs.versions.toml`，根 `build.gradle.kts` 声明 `apply false`，`app/build.gradle.kts` 应用插件；未额外接入 detekt。
 - 配置（根 `.editorconfig`）：采用 `ktlint_code_style = intellij_idea` 对齐现有写法；`ktlint_function_naming_ignore_when_annotated_with = Composable` 允许 Compose 组件首字母大写；关闭 6 条换行类规则（`argument-list-wrapping`、`class-signature`、`comment-wrapping`、`condition-wrapping`、`function-signature`、`multiline-if-else`），其余规则全部启用。
 - 为通过检查只做了不改变语义的格式化修正：17 个文件（含 4 个单测文件）：import 排序与移除未使用 import，单行 return 改为表达式体，枚举项与 Canvas path 语句逐行换行，分号连接语句拆行，长表达式换行，字符串模板中的多余花括号简化
-- 当前基线：`./gradlew :app:ktlintCheck` **0 项告警**；已纳入 CNB 的 `build-and-test` 流水线。
+- 当前基线：`./gradlew :app:ktlintCheck` **0 项告警**；已纳入 CNB 的 `build-and-test` 与 `pull-request-check` 流水线。
 - 后续可逐步开启上述关闭的规则并在 CI 中收紧，不建议使用 `ignoreFailures` 掩盖新告警。
