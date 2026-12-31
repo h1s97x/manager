@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [0.0.5] - 2027-01-01
 
+### 变更
+
+- 版本号升至 `0.0.5`（`VERSION_NAME=0.0.5`，`VERSION_CODE=5`）；包名与 `applicationId` 未改动。
+
 ### Added
 
 - CI 覆盖率门禁与 PR 流水线：`.cnb.yml` 的 `main.push` 作业 `build-and-test` 在 `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:ktlintCheck` 基础上增加 `:app:koverXmlReportDebug`、`:app:koverVerifyDebug`；`pull_request` 由占位脚手架校验改为 `pull-request-check`，使用同一构建镜像与 Gradle 缓存运行同样的五项任务，不引用密钥仓库、不同步 GitHub；移除两项已无必要的骨架校验占位作业；`sync-to-github` 仍只在 `main.push` 执行。
@@ -14,7 +18,7 @@ The format is based on Keep a Changelog.
 
 ### 说明
 
-- 验证状态：`:app:testDebugUnitTest` 全部 290 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功，`:app:ktlintCheck` 通过，`:app:koverXmlReportDebug` 生成报告、`:app:koverVerifyDebug` 通过 24% 行覆盖率门槛；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对版本号。本轮未改动业务代码与依赖，未在 CNB 端实际触发流水线，仅本地验证等价命令。
+- 验证状态：`:app:testDebugUnitTest` 全部 290 项通过（0 失败 0 跳过），`:app:assembleDebug` 构建成功（11,412,565 字节），`:app:ktlintCheck` 通过，`:app:koverXmlReportDebug` 生成报告、`:app:koverVerifyDebug` 通过 24% 行覆盖率门槛；`aapt2 dump permissions` 确认未声明 `INTERNET` 权限，`aapt2 dump badging` 核对 `versionCode=5`、`versionName=0.0.5`。本轮未改动业务代码与依赖，未在 CNB 端实际触发流水线，仅本地验证等价命令。
 
 ## [0.0.4] - 2026-12-31
 
